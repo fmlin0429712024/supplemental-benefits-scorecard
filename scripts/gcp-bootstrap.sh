@@ -4,7 +4,7 @@
 #   e.g. bash scripts/gcp-bootstrap.sh dev my-project me/supplemental-benefits-scorecard 0123-ABCD-4567
 # Safe to re-run: every step tolerates "already exists".
 set -uo pipefail
-ENV=${1:-dev}; PROJECT_ID=${2:?project id}; GITHUB_REPO=${3:?owner/repo}; BILLING=${4:-}
+ENV=${1:-dev}; PROJECT_ID=${2:?project id}; GITHUB_REPO=${3:?owner/repo}; BILLING=${4:-}; BILLING=${BILLING^^}  # accepts lower case
 set -a; source "deploy/${ENV}.env"; set +a
 PN=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
 gcloud config set project "$PROJECT_ID"
