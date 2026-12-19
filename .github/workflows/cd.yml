@@ -34,7 +34,7 @@ jobs:
       - name: Load deploy settings
         run: |
           set -a; source deploy/${TARGET}.env; set +a
-          for v in ENV REGION REPO BUCKET PIPELINE_SA WEB_SA; do echo "$v=${!v}" >> "$GITHUB_ENV"; done
+          for v in ENV REGION REPO BUCKET PIPELINE_SA WEB_SA PUBLIC; do echo "$v=${!v}" >> "$GITHUB_ENV"; done
           TAG=$(git rev-parse --short HEAD)
           AR=${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}
           echo "IMAGE_PIPELINE=$AR/pipeline:$TAG" >> "$GITHUB_ENV"
@@ -58,6 +58,18 @@ jobs:
           envsubst < deploy/frontend.yaml > /tmp/frontend.yaml
           gcloud run jobs replace /tmp/backend.yaml --region "$REGION"
           gcloud run services replace /tmp/frontend.yaml --region "$REGION"
+
+      - name: Set who may open the site
+        run: |
+          if [ "$PUBLIC" = "true" ]; then
+            gcloud run services add-iam-policy-binding scorecard-web-${ENV} --region "$REGION" \
+              --member=allUsers --role=roles/run.invoker --quiet >/dev/null
+            echo "Access: public" >> "$GITHUB_STEP_SUMMARY"
+          else
+            gcloud run services remove-iam-policy-binding scorecard-web-${ENV} --region "$REGION" \
+              --member=allUsers --role=roles/run.invoker --quiet >/dev/null 2>&1 || true
+            echo "Access: private (IAM only)" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Seed synthetic data if the bucket has none (demo only)
         if: env.ENV == 'dev'
