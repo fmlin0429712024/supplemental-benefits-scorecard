@@ -1,0 +1,28 @@
+# Cloud Run Job: pipeline + worker. Applied by CD with `gcloud run jobs replace`.
+# ${VARS} are filled from deploy/<env>.env by envsubst.
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: scorecard-pipeline-${ENV}
+  labels: {app: scorecard, env: "${ENV}"}
+spec:
+  template:
+    spec:
+      taskCount: 1
+      template:
+        spec:
+          serviceAccountName: ${PIPELINE_SA}
+          maxRetries: 0
+          timeoutSeconds: 900
+          containers:
+            - image: ${IMAGE_PIPELINE}
+              resources:
+                limits: {cpu: "1", memory: 1Gi}
+              env:
+                - {name: SCORECARD_ENV, value: "${ENV}"}
+                - {name: DATA_ROOT, value: "gs://${BUCKET}"}
+                - {name: DELIVERY_SET, value: latest}
+                - {name: LOG_LEVEL, value: INFO}
+                - name: TOKEN_SALT
+                  valueFrom:
+                    secretKeyRef: {name: scorecard-token-salt, key: latest}

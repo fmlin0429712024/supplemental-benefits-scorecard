@@ -1,0 +1,7 @@
+node_modules/
+.next/
+__pycache__/
+.env
+data/*/*
+!data/*/.gitkeep
+.DS_Store

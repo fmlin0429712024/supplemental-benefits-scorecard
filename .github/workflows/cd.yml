@@ -1,0 +1,67 @@
+# CD: after CI passes on main, build images, push to Artifact Registry, deploy to Cloud Run.
+# dev deploys automatically; prod needs a manual run plus the "prod" environment's approval.
+name: CD
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      env: {description: Target environment, type: choice, options: [dev, prod], default: dev}
+
+permissions:
+  contents: read
+  id-token: write   # lets GitHub mint a short-lived token for Workload Identity Federation
+
+concurrency:
+  group: cd-${{ inputs.env || 'dev' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env || 'dev' }}
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      TARGET: ${{ inputs.env || 'dev' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ github.event.workflow_run.head_sha || github.sha }}"}
+
+      - name: Load deploy settings
+        run: |
+          set -a; source deploy/${TARGET}.env; set +a
+          for v in ENV REGION REPO BUCKET PIPELINE_SA WEB_SA; do echo "$v=${!v}" >> "$GITHUB_ENV"; done
+          TAG=$(git rev-parse --short HEAD)
+          AR=${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}
+          echo "IMAGE_PIPELINE=$AR/pipeline:$TAG" >> "$GITHUB_ENV"
+          echo "IMAGE_WEB=$AR/web:$TAG" >> "$GITHUB_ENV"
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push images
+        run: |
+          gcloud auth configure-docker ${REGION}-docker.pkg.dev --quiet
+          docker build -t "$IMAGE_PIPELINE" pipeline && docker push "$IMAGE_PIPELINE"
+          docker build -t "$IMAGE_WEB" web && docker push "$IMAGE_WEB"
+
+      - name: Deploy pipeline job and web service
+        run: |
+          envsubst < deploy/backend.yaml  > /tmp/backend.yaml
+          envsubst < deploy/frontend.yaml > /tmp/frontend.yaml
+          gcloud run jobs replace /tmp/backend.yaml --region "$REGION"
+          gcloud run services replace /tmp/frontend.yaml --region "$REGION"
+
+      - name: Run the pipeline once and smoke-test the site
+        run: |
+          gcloud run jobs execute scorecard-pipeline-${ENV} --region "$REGION" --wait
+          gsutil -q stat gs://${BUCKET}/presentation/latest/report.json
+          URL=$(gcloud run services describe scorecard-web-${ENV} --region "$REGION" --format 'value(status.url)')
+          curl -fsS -H "Authorization: Bearer $(gcloud auth print-identity-token --audiences "$URL")" "$URL/api/health"
+          echo "Deployed: $URL" >> "$GITHUB_STEP_SUMMARY"

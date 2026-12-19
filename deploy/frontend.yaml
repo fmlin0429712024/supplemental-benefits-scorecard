@@ -1,0 +1,23 @@
+# Cloud Run Service: Next.js front end. Applied by CD with `gcloud run services replace`.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: scorecard-web-${ENV}
+  labels: {app: scorecard, env: "${ENV}"}
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "2"
+    spec:
+      serviceAccountName: ${WEB_SA}
+      containers:
+        - image: ${IMAGE_WEB}
+          ports: [{containerPort: 8080}]
+          resources:
+            limits: {cpu: "1", memory: 512Mi}
+          env:
+            - {name: DATA_ROOT, value: "gs://${BUCKET}"}
+          startupProbe:
+            httpGet: {path: /api/health}

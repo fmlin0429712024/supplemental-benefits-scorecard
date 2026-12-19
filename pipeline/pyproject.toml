@@ -1,0 +1,22 @@
+[project]
+name = "scorecard"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["pyyaml>=6", "jsonschema>=4"]
+
+[project.optional-dependencies]
+gcs = ["google-cloud-storage>=2"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+scorecard = "scorecard.worker.runner:main"
+
+[tool.setuptools.package-data]
+scorecard = ["templates/*.html"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

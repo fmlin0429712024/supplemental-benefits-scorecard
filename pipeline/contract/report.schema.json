@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "report.schema.json",
+  "title": "Scorecard report contract v1",
+  "type": "object",
+  "required": ["contract_version", "run", "filters", "domains", "metrics", "values", "audits"],
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {"const": "1"},
+    "run": {
+      "type": "object",
+      "required": ["run_id", "program", "data_kind", "delivery_set", "env", "generated_at"],
+      "properties": {
+        "run_id": {"type": "string"},
+        "program": {"type": "string"},
+        "data_kind": {"enum": ["synthetic", "mixed", "real"]},
+        "delivery_set": {"type": "string"},
+        "env": {"type": "string"},
+        "generated_at": {"type": "string"}
+      }
+    },
+    "filters": {
+      "type": "object",
+      "required": ["markets", "periods"],
+      "properties": {
+        "markets": {"type": "array", "items": {"type": "string"}},
+        "periods": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "domains": {
+      "type": "array",
+      "items": {"type": "object", "required": ["id", "name", "question"]}
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "domain", "name", "unit", "status", "rule"],
+        "properties": {
+          "status": {"enum": ["confirmed", "provisional", "unavailable"]},
+          "unit": {"enum": ["usd", "count", "ratio"]}
+        }
+      }
+    },
+    "values": {
+      "description": "One row per metric x market x period. Market 'ALL' is national.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["metric_id", "market", "period", "value"],
+        "additionalProperties": false,
+        "properties": {
+          "metric_id": {"type": "string"},
+          "market": {"type": "string"},
+          "period": {"type": "string"},
+          "value": {"type": ["number", "null"]},
+          "reason": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "audits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["check", "level", "passed", "detail"],
+        "properties": {"level": {"enum": ["blocking", "warning"]}}
+      }
+    }
+  }
+}

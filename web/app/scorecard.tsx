@@ -1,0 +1,101 @@
+"use client";
+// Presents the report. Calculates nothing: every number comes from report.values.
+import { useMemo, useState } from "react";
+import type { Metric, Report, Value } from "@/lib/report";
+
+function fmt(v: number | null, unit: Metric["unit"]) {
+  if (v === null) return "—";
+  if (unit === "usd") return v.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  if (unit === "ratio") return `${(v * 100).toFixed(1)}%`;
+  return v.toLocaleString("en-US");
+}
+
+export default function Scorecard({ report }: { report: Report }) {
+  const { filters, domains, metrics, values, run } = report;
+  const [market, setMarket] = useState("ALL");
+  const [period, setPeriod] = useState(filters.periods.at(-1)!);
+  const idx = useMemo(() => {
+    const m = new Map<string, Value>();
+    for (const v of values) m.set(`${v.metric_id}|${v.market}|${v.period}`, v);
+    return m;
+  }, [values]);
+  const get = (id: string, mk = market, p = period) => idx.get(`${id}|${mk}|${p}`);
+  const states = filters.markets.filter((m) => m !== "ALL");
+
+  return (
+    <main>
+      {run.data_kind !== "real" && (
+        <div className="banner">{run.data_kind.toUpperCase()} DATA · not real member data · run {run.run_id}</div>
+      )}
+      <h1>{run.program} · Executive Scorecard</h1>
+
+      <section className="controls">
+        <label>Market
+          <select value={market} onChange={(e) => setMarket(e.target.value)}>
+            {filters.markets.map((m) => <option key={m} value={m}>{m === "ALL" ? "National" : m}</option>)}
+          </select>
+        </label>
+        <label>Week
+          <select value={period} onChange={(e) => setPeriod(e.target.value)}>
+            {filters.periods.map((p) => <option key={p}>{p}</option>)}
+          </select>
+        </label>
+        <label className="off">Plan<select disabled><option>All</option></select></label>
+        <label className="off">Compare to<select disabled><option>—</option></select></label>
+      </section>
+
+      <section className="cards">
+        {domains.map((d) => {
+          const ms = metrics.filter((m) => m.domain === d.id);
+          const head = ms.find((m) => m.headline) ?? ms[0];
+          const v = head && get(head.id);
+          return (
+            <article key={d.id} className="card">
+              <header><h2>{d.name}</h2><a href={`#${d.id}`}>Details</a></header>
+              <p className="q">{d.question}</p>
+              {head && <>
+                <div className="big">{fmt(v?.value ?? null, head.unit)}</div>
+                <div className="label">{head.name} <span className={`st ${head.status}`}>{head.status}</span></div>
+                {v?.value === null && <div className="reason">{v.reason}</div>}
+              </>}
+            </article>
+          );
+        })}
+      </section>
+
+      {domains.map((d) => {
+        const ms = metrics.filter((m) => m.domain === d.id);
+        return (
+          <section key={d.id} id={d.id} className="detail">
+            <h2>{d.name}</h2>
+            <div className="kpis">
+              {ms.map((m) => {
+                const v = get(m.id);
+                return (
+                  <div key={m.id} className="kpi" title={m.rule}>
+                    <div className="label">{m.name}</div>
+                    <div className="val">{fmt(v?.value ?? null, m.unit)}</div>
+                    <span className={`st ${m.status}`}>{m.status}</span>
+                    {v?.value === null && <div className="reason">{v.reason}</div>}
+                  </div>
+                );
+              })}
+            </div>
+            <table>
+              <thead><tr><th>KPI · {period}</th><th>National</th>{states.map((s) => <th key={s}>{s}</th>)}</tr></thead>
+              <tbody>
+                {ms.map((m) => (
+                  <tr key={m.id}>
+                    <td title={m.rule}>{m.name}</td>
+                    {["ALL", ...states].map((s) => <td key={s}>{fmt(get(m.id, s)?.value ?? null, m.unit)}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        );
+      })}
+      <footer>Every number traces to a source field and a written rule (hover a KPI). “—” means not supported by data, with the reason shown.</footer>
+    </main>
+  );
+}
