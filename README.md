@@ -9,6 +9,7 @@ pipeline/   core Python pipeline: parse -> tokenize -> readiness audits -> metri
   policy/   metric definitions and rules (the only place metric logic lives)
 
 web/        Next.js front end: renders report JSON as HTML, calculates nothing
+infra/      Terraform: bucket, registry, service accounts, keyless GitHub login, budget
 deploy/     deployment config (YAML): environments, env vars, buckets, service settings
 data/       local stand-in for cloud storage (raw/ in, presentation/ out); never mixed with code
 .github/workflows/  CI/CD
