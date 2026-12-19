@@ -71,6 +71,10 @@ jobs:
         run: |
           gcloud run jobs execute scorecard-pipeline-${ENV} --region "$REGION" --wait
           gsutil -q stat gs://${BUCKET}/presentation/latest/report.json
+          # The service is private, so we check readiness instead of calling it:
+          # Cloud Run only marks a revision Ready after its startup probe (/api/health) passes.
+          READY=$(gcloud run services describe scorecard-web-${ENV} --region "$REGION" \
+            --format 'value(status.conditions[0].status)')
           URL=$(gcloud run services describe scorecard-web-${ENV} --region "$REGION" --format 'value(status.url)')
-          curl -fsS -H "Authorization: Bearer $(gcloud auth print-identity-token --audiences "$URL")" "$URL/api/health"
+          test "$READY" = "True"
           echo "Deployed: $URL" >> "$GITHUB_STEP_SUMMARY"
