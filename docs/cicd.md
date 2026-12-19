@@ -35,3 +35,13 @@ PR ──► CI (test · e2e · build) ──► merge to main ──► CI ─�
 3. Add the three repository variables it prints.
 4. Create a `prod` environment in GitHub with a required reviewer.
 5. Merge to main and watch CD deploy.
+
+## The three repository variables, and why they are variables
+| Variable | What it is | Why not a secret |
+|---|---|---|
+| `GCP_PROJECT_ID` | Which GCP project to deploy into | An identifier, not a credential |
+| `GCP_WIF_PROVIDER` | Where GitHub exchanges its OIDC token for a GCP token | Useless without a token GitHub signs for this repo |
+| `GCP_DEPLOY_SA` | Which service account CD acts as | Can only be used through the provider above |
+
+None of them grants access by itself, which is the point of keyless (Workload Identity Federation) deploys.
+Only a repository admin can set them; the deploy identity itself never can.
