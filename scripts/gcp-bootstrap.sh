@@ -46,6 +46,10 @@ for role in roles/run.admin roles/artifactregistry.writer roles/iam.serviceAccou
   gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$DEPLOYER" --role="$role" --condition=None
 done
 
+# CD seeds demo data into an empty dev bucket
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
+  --member="serviceAccount:$DEPLOYER" --role=roles/storage.objectAdmin >/dev/null
+
 # Workload Identity Federation: GitHub Actions from this repo only, no keys
 gcloud iam workload-identity-pools create github --location=global || true
 gcloud iam workload-identity-pools providers create-oidc github --location=global --workload-identity-pool=github \
