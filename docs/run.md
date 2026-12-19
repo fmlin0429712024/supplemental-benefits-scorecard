@@ -2,6 +2,8 @@
 
 What lives in the cloud, who may touch it, how to see it.
 
+**Live demo (dev, synthetic data):** https://scorecard-web-dev-51058313466.us-central1.run.app
+
 ## Cloud layout
 
 ```mermaid
@@ -59,11 +61,28 @@ One identity per job. A leak in one doesn't open the others.
 
 | Mode | Who sees it | How |
 |---|---|---|
-| Private (now) | IAM principals only | `gcloud run services proxy scorecard-web-dev --region us-central1` → Cloud Shell Web Preview |
-| Public demo | anyone with the URL | grant `allUsers` → `roles/run.invoker`; may require relaxing org policy *Domain restricted sharing* for this project |
+| Private (prod) | IAM principals only | `gcloud run services proxy scorecard-web-dev --region us-central1` → Cloud Shell Web Preview |
+| Public (dev, now) | anyone with the URL | `PUBLIC=true` in `deploy/dev.env` → CD grants `allUsers` `roles/run.invoker` |
 | Sign-in required | named Google accounts | Identity-Aware Proxy (IAP) in front of the service |
 
+Access is code: flip `PUBLIC` in `deploy/<env>.env`, merge, CD applies it.
+Next: sign-in (authentication) + roles (RBAC) in front of the same service.
+
 Org policy = rules at the organization level that override project settings. Public access is an explicit, reviewed exception.
+
+## Diagnosing "403 Forbidden"
+
+`Your client does not have permission to get URL / from this server`
+
+| Status | Meaning | Look at |
+|---|---|---|
+| 401 | who are you? (no/invalid identity) | token, sign-in |
+| **403** | I know you; you're not allowed — stopped *before* the app | service IAM: who has `run.invoker` |
+| 404 | wrong service, region or path | URL |
+| 500 / 503 | got in; app or container failed | Logs Explorer for the service |
+| page loads, no data | app fine; report missing | `presentation/latest/report.json` in bucket |
+
+A browser sends no Google identity token, so a private service answers 403 even to the project owner.
 
 ## Watching a run
 
