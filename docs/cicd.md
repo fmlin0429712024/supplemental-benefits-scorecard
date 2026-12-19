@@ -31,7 +31,7 @@ PR ──► CI (test · e2e · build) ──► merge to main ──► CI ─�
 
 ## First-time setup
 1. Push the repo to GitHub.
-2. `PROJECT_ID=... GITHUB_REPO=owner/repo ./scripts/gcp-bootstrap.sh dev`
+2. In Cloud Shell: `git clone` this repo, then `bash scripts/gcp-bootstrap.sh dev PROJECT_ID OWNER/REPO BILLING_ACCOUNT_ID` (also creates a $20/month budget alert)
 3. Add the three repository variables it prints.
 4. Create a `prod` environment in GitHub with a required reviewer.
 5. Merge to main and watch CD deploy.

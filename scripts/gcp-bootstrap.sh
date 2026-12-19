@@ -1,15 +1,26 @@
 #!/usr/bin/env bash
 # One-time GCP setup for CI/CD. Run by a human with Owner on the project.
-# Usage: PROJECT_ID=my-proj GITHUB_REPO=owner/repo ./scripts/gcp-bootstrap.sh [dev|prod]
-set -euo pipefail
-ENV=${1:-dev}
-: "${PROJECT_ID:?}" "${GITHUB_REPO:?}"
+# Usage: bash scripts/gcp-bootstrap.sh ENV PROJECT_ID OWNER/REPO [BILLING_ACCOUNT_ID]
+#   e.g. bash scripts/gcp-bootstrap.sh dev my-project me/supplemental-benefits-scorecard 0123-ABCD-4567
+# Safe to re-run: every step tolerates "already exists".
+set -uo pipefail
+ENV=${1:-dev}; PROJECT_ID=${2:?project id}; GITHUB_REPO=${3:?owner/repo}; BILLING=${4:-}
 set -a; source "deploy/${ENV}.env"; set +a
 PN=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
 gcloud config set project "$PROJECT_ID"
 
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
-  secretmanager.googleapis.com iamcredentials.googleapis.com storage.googleapis.com
+  secretmanager.googleapis.com iamcredentials.googleapis.com storage.googleapis.com \
+  sts.googleapis.com billingbudgets.googleapis.com
+
+# Cost guardrail first: email when gross usage (before credits) passes $10 and $20 a month.
+# exclude-all-credits matters: with credits included the net cost stays $0 and never alerts.
+if [[ -n $BILLING ]]; then
+  gcloud billing budgets create --billing-account="$BILLING" --display-name="scorecard-${PROJECT_ID}" \
+    --budget-amount=20USD --filter-projects="projects/${PROJECT_ID}" \
+    --credit-types-treatment=exclude-all-credits \
+    --threshold-rule=percent=0.5 --threshold-rule=percent=1.0 || true
+fi
 
 # Storage: the cloud "file system" (raw/, staging/, presentation/)
 gcloud storage buckets create "gs://$BUCKET" --location="$REGION" --uniform-bucket-level-access || true
