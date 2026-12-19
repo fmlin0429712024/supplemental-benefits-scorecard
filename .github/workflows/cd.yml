@@ -59,6 +59,14 @@ jobs:
           gcloud run jobs replace /tmp/backend.yaml --region "$REGION"
           gcloud run services replace /tmp/frontend.yaml --region "$REGION"
 
+      - name: Seed synthetic data if the bucket has none (demo only)
+        if: env.ENV == 'dev'
+        run: |
+          if ! gsutil -q ls "gs://${BUCKET}/raw/" >/dev/null 2>&1; then
+            pip install -q -e "pipeline[gcs]"
+            DATA_ROOT="gs://${BUCKET}" python -m scorecard.synth
+          fi
+
       - name: Run the pipeline once and smoke-test the site
         run: |
           gcloud run jobs execute scorecard-pipeline-${ENV} --region "$REGION" --wait
