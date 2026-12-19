@@ -1,0 +1,22 @@
+# Source-system contract: what the pipeline expects in raw/<set>/rewards/
+system: rewards
+description: Rewards members earn for healthy activities (wellness visit, flu shot, screenings).
+tables:
+  rewards_earned:
+    file: rewards_earned.csv
+    columns:
+      reward_id:
+        type: string
+        description: Reward identifier.
+      member_id:
+        type: string
+        description: Member identifier. Tokenized at ingestion; never leaves the pipeline raw.
+      earned_date:
+        type: string
+        description: Date the reward was earned.
+      activity:
+        type: string
+        description: Healthy activity that earned the reward.
+      amount:
+        type: number
+        description: US dollars.

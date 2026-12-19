@@ -1,24 +1,27 @@
-"""Source systems and their tables. Each system is a folder (a small data mart) in raw/<set>/."""
-SOURCES: dict[str, dict[str, dict[str, type]]] = {
-    "eligibility": {           # who is eligible, where, on which plan
-        "members": {"member_id": str, "market": str, "plan_id": str, "group_id": str,
-                    "eligible_from": str, "eligible_to": str},
-    },
-    "card_processor": {        # the vendor that runs the benefit card
-        "card_accounts": {"card_id": str, "member_id": str, "issued_on": str, "activated_on": str},
-        "allowance_loads": {"card_id": str, "load_date": str, "amount": float},
-        "transactions": {"txn_id": str, "card_id": str, "txn_date": str, "category": str, "amount": float},
-    },
-    "card_service_desk": {     # the card vendor's own member call line
-        "calls": {"call_id": str, "member_id": str, "call_date": str, "reason": str,
-                  "resolved": str, "transferred_to": str},
-    },
-    "rewards": {               # rewards for healthy activities
-        "rewards_earned": {"reward_id": str, "member_id": str, "earned_date": str,
-                           "activity": str, "amount": float},
-    },
-    "contact_center": {        # the health plan's enterprise call center
-        "calls": {"call_id": str, "member_id": str, "call_date": str, "reason": str,
-                  "resolved": str, "transferred_to": str},
-    },
-}
+"""Source-system schemas, loaded from pipeline/sources/<system>.yaml.
+
+Schemas are configuration, not data: they live with the code and describe what each
+raw/<set>/<system>/ folder must contain. Adding a column or a table is a YAML change.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+SOURCES_DIR = Path(__file__).resolve().parents[2] / "sources"
+_TYPES = {"string": str, "number": float}
+
+
+def load_sources(directory: Path = SOURCES_DIR) -> dict[str, dict[str, dict[str, type]]]:
+    out: dict[str, dict[str, dict[str, type]]] = {}
+    for f in sorted(directory.glob("*.yaml")):
+        doc = yaml.safe_load(f.read_text())
+        out[doc["system"]] = {
+            tb: {col: _TYPES[spec["type"]] for col, spec in t["columns"].items()}
+            for tb, t in doc["tables"].items()
+        }
+    return out
+
+
+SOURCES = load_sources()

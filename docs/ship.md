@@ -1,0 +1,91 @@
+# Ship
+
+Push → tested. Merge to `main` → two containers live on Google Cloud. No stored keys.
+
+## The flow
+
+```mermaid
+flowchart LR
+  dev["git push / PR"] --> CI
+  subgraph CI["CI — GitHub runner, no cloud"]
+    t1["pipeline: tests + e2e run"]
+    t2["web: typecheck + build"]
+    t3["images: docker build ×2"]
+    t1 & t2 --> t3
+  end
+  CI -- green on main --> CD
+  subgraph CD["CD — GitHub → GCP"]
+    a["login (keyless)"] --> b["build + push images"] --> c["deploy job + service"] --> d["run pipeline once"] --> e["check ready"]
+  end
+  CD --> GCP[("Cloud Run<br/>pipeline job · web service")]
+```
+
+## CI — `.github/workflows/ci.yml`
+
+| Job | Proves |
+|---|---|
+| pipeline | tests pass; a full synthetic run produces `report.html` |
+| web | TypeScript compiles; Next.js builds |
+| images | both Dockerfiles build |
+
+- Runs on every PR and push. Fresh VM each time, destroyed after.
+- Needs nothing but GitHub. **CI never touches the cloud.**
+- Output = green/red. Keep a file → upload it as an artifact.
+
+## CD — `.github/workflows/cd.yml`
+
+| Step | Does |
+|---|---|
+| trigger | CI green on `main` → **dev**. Manual run + approval → **prod** |
+| login | Workload Identity Federation (below) |
+| build + push | images tagged by commit SHA → Artifact Registry |
+| deploy | `deploy/backend.yaml` → Cloud Run **Job**; `deploy/frontend.yaml` → Cloud Run **Service** |
+| seed (dev only) | empty bucket → load synthetic week |
+| run | execute the job, wait, confirm `report.json` exists |
+| check | service revision is Ready (passed `/api/health`) |
+
+- Commit SHA tag = every deploy traceable; rollback = redeploy an older tag.
+- Skipped automatically until GCP variables exist.
+
+## Keyless login
+
+```mermaid
+sequenceDiagram
+  participant GH as GitHub Actions
+  participant WIF as GCP Workload Identity
+  participant SA as scorecard-deployer
+  GH->>GH: mint OIDC token "I am repo X, run Y"
+  GH->>WIF: present token
+  WIF->>WIF: repo == fmlin…/supplemental-benefits-scorecard?
+  WIF->>SA: allow impersonation
+  SA-->>GH: short-lived GCP token (~1h)
+```
+
+No JSON key file. Nothing to leak, rotate, or revoke.
+
+## The three repo variables
+
+GitHub → Settings → Secrets and variables → Actions → **Variables**
+
+| Variable | Meaning | Secret? |
+|---|---|---|
+| `GCP_PROJECT_ID` | which project | no — an ID |
+| `GCP_WIF_PROVIDER` | where GitHub swaps its token | no — useless without GitHub's signature |
+| `GCP_DEPLOY_SA` | who CD acts as | no — only usable via the provider |
+
+Set by repo **admin** only. In a company: platform team creates the GCP side, hands over the values; app team pastes them.
+
+## Deploy config — `deploy/`
+
+| File | Declares |
+|---|---|
+| `backend.yaml` | Job: image, service account, env (`DATA_ROOT`, `DELIVERY_SET`), secret salt, CPU/memory, timeout |
+| `frontend.yaml` | Service: image, service account, `DATA_ROOT`, health probe, scale 0–2 |
+| `dev.env` / `prod.env` | per-environment values: region, bucket, service accounts |
+
+`envsubst` fills YAML from `.env` → `gcloud run … replace`. Same YAML, any environment.
+
+## Branch rules (next)
+
+- Protect `main`: PR required, CI must pass, no bypass — not even admin.
+- Optional AI review job on PRs, only when labelled `review` (keeps cost near zero).

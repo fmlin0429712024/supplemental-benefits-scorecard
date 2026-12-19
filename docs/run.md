@@ -1,0 +1,82 @@
+# Run
+
+What lives in the cloud, who may touch it, how to see it.
+
+## Cloud layout
+
+```mermaid
+flowchart LR
+  subgraph GCP["GCP project"]
+    AR[("Artifact Registry<br/>scorecard/pipeline · scorecard/web")]
+    subgraph Bucket["Cloud Storage bucket"]
+      raw["raw/"] --> stg["staging/"] --> pre["presentation/"]
+    end
+    JOB["Cloud Run Job<br/>scorecard-pipeline-dev"]
+    SVC["Cloud Run Service<br/>scorecard-web-dev"]
+    SM["Secret Manager<br/>token salt"]
+    AR -. image .-> JOB & SVC
+    JOB -- read raw / write staging+presentation --> Bucket
+    SM -. salt .-> JOB
+    SVC -- read presentation/latest --> Bucket
+  end
+  User((Viewer)) --> SVC
+```
+
+Cloud Storage ≠ file system. It's object storage; `raw/` etc. are key prefixes. Same paths, no setup.
+
+## Platform as code — `infra/`
+
+| File | Creates |
+|---|---|
+| `main.tf` | provider, APIs |
+| `storage.tf` | bucket (+ staging expires 30d), registry (keep newest 10 images) |
+| `iam.tf` | 3 service accounts + roles, salt secret (value kept out of state) |
+| `github_oidc.tf` | Workload Identity pool + provider for this repo only |
+| `budget.tf` | monthly alert on gross usage (optional) |
+
+```bash
+cd infra && terraform init
+terraform plan  -var-file=dev.tfvars
+terraform apply -var-file=dev.tfvars
+```
+
+- Apply once per environment; again only when infrastructure changes. Releases go through CD.
+- `import` blocks adopt what `scripts/gcp-bootstrap.sh` already created — no duplicates.
+- Company equivalent: platform team owns this folder; app teams consume its outputs.
+
+## Identities — least privilege
+
+| Who | Can | Can't |
+|---|---|---|
+| `scorecard-deployer` (CD) | deploy Cloud Run, push images, seed dev bucket | read secrets, change IAM |
+| `scorecard-pipeline` (job) | read/write bucket, read salt | deploy anything |
+| `scorecard-web` (service) | read bucket | write anything |
+| You (owner/admin) | everything, incl. repo variables | — |
+
+One identity per job. A leak in one doesn't open the others.
+
+## Access to the scorecard
+
+| Mode | Who sees it | How |
+|---|---|---|
+| Private (now) | IAM principals only | `gcloud run services proxy scorecard-web-dev --region us-central1` → Cloud Shell Web Preview |
+| Public demo | anyone with the URL | grant `allUsers` → `roles/run.invoker`; may require relaxing org policy *Domain restricted sharing* for this project |
+| Sign-in required | named Google accounts | Identity-Aware Proxy (IAP) in front of the service |
+
+Org policy = rules at the organization level that override project settings. Public access is an explicit, reviewed exception.
+
+## Watching a run
+
+| Question | Where |
+|---|---|
+| Did this week's run pass? | Cloud Run → Jobs → executions (exit code) |
+| Why did it fail? | Logs Explorer, `resource.type="cloud_run_job"` — audit failure names the check |
+| Which data did it use? | `staging/<set>/audits.json`, `report.json → run` |
+| Is the site up? | Cloud Run → Services → revision Ready |
+| What's deployed? | image tag = commit SHA |
+
+## Re-run without a deploy
+
+```bash
+gcloud run jobs execute scorecard-pipeline-dev --region us-central1 --wait
+```

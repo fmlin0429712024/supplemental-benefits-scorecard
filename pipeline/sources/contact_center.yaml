@@ -1,0 +1,25 @@
+# Source-system contract: what the pipeline expects in raw/<set>/contact_center/
+system: contact_center
+description: The health plan's enterprise call center; transfers to and from the card service desk.
+tables:
+  calls:
+    file: calls.csv
+    columns:
+      call_id:
+        type: string
+        description: Call identifier.
+      member_id:
+        type: string
+        description: Member identifier. Tokenized at ingestion; never leaves the pipeline raw.
+      call_date:
+        type: string
+        description: Call date.
+      reason:
+        type: string
+        description: Reason code for the call.
+      resolved:
+        type: string
+        description: Y if resolved on this call, else N.
+      transferred_to:
+        type: string
+        description: Desk the call was transferred to, if any.

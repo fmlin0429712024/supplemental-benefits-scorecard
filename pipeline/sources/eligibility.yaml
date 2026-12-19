@@ -1,0 +1,25 @@
+# Source-system contract: what the pipeline expects in raw/<set>/eligibility/
+system: eligibility
+description: Who is eligible for the benefit card, in which market, on which plan.
+tables:
+  members:
+    file: members.csv
+    columns:
+      member_id:
+        type: string
+        description: Member identifier. Tokenized at ingestion; never leaves the pipeline raw.
+      market:
+        type: string
+        description: State the member is enrolled in (two-letter code).
+      plan_id:
+        type: string
+        description: Health plan identifier.
+      group_id:
+        type: string
+        description: Employer/group identifier. Empty in this source today.
+      eligible_from:
+        type: string
+        description: First eligible day (ISO date).
+      eligible_to:
+        type: string
+        description: Last eligible day (ISO date).

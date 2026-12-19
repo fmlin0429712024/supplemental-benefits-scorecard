@@ -1,0 +1,49 @@
+# Source-system contract: what the pipeline expects in raw/<set>/card_processor/
+system: card_processor
+description: 'The vendor that issues and runs the benefit card: accounts, allowance loads, purchases.'
+tables:
+  card_accounts:
+    file: card_accounts.csv
+    columns:
+      card_id:
+        type: string
+        description: Benefit card identifier.
+      member_id:
+        type: string
+        description: Member identifier. Tokenized at ingestion; never leaves the pipeline raw.
+      issued_on:
+        type: string
+        description: Date the card was issued.
+      activated_on:
+        type: string
+        description: Date the member activated the card; empty if not yet.
+  allowance_loads:
+    file: allowance_loads.csv
+    columns:
+      card_id:
+        type: string
+        description: Benefit card identifier.
+      load_date:
+        type: string
+        description: Date an allowance was loaded onto the card.
+      amount:
+        type: number
+        description: US dollars.
+  transactions:
+    file: transactions.csv
+    columns:
+      txn_id:
+        type: string
+        description: Purchase identifier.
+      card_id:
+        type: string
+        description: Benefit card identifier.
+      txn_date:
+        type: string
+        description: Purchase date.
+      category:
+        type: string
+        description: Benefit category of the purchase (OTC, Groceries, ...).
+      amount:
+        type: number
+        description: US dollars.

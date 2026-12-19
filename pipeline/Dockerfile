@@ -6,6 +6,7 @@ COPY pyproject.toml ./
 COPY src ./src
 COPY policy ./policy
 COPY contract ./contract
+COPY sources ./sources
 RUN pip install --no-cache-dir ".[gcs]" && useradd -r -u 10001 app
 USER app
 # policy/ and contract/ are read relative to the source tree
