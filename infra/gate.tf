@@ -34,7 +34,7 @@ resource "google_storage_bucket_iam_member" "gate_rw" {
 resource "google_cloud_run_v2_job_iam_member" "gate_runs_job" {
   name     = local.pipeline_job
   location = var.region
-  role     = "roles/run.invoker" # includes run.jobs.run
+  role     = "roles/run.jobsExecutorWithOverrides" # run.jobs.run + runWithOverrides: gate names the set
   member   = "serviceAccount:${google_service_account.gate.email}"
 }
 
