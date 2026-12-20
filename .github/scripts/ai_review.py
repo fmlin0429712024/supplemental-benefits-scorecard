@@ -35,7 +35,7 @@ def main(path: str) -> None:
     model = os.environ.get("MODEL", "claude-haiku-5-5")
     req = urllib.request.Request(
         "https://api.anthropic.com/v1/messages",
-        data=json.dumps({"model": model, "max_tokens": 1500,
+        data=json.dumps({"model": model, "max_tokens": 3000,
                          "messages": [{"role": "user", "content": prompt}]}).encode(),
         headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01",
                  "content-type": "application/json"})
