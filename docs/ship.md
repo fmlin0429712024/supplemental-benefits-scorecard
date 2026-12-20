@@ -47,6 +47,8 @@ flowchart LR
 - Commit SHA tag = every deploy traceable; rollback = redeploy an older tag.
 - Skipped automatically until GCP variables exist.
 
+Every deploy ends with a live smoke test — see [testing.md](testing.md).
+
 ## Infra — `.github/workflows/infra.yml` (GitOps)
 
 | Event | Does |

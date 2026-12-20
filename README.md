@@ -26,7 +26,7 @@ flowchart LR
 | | What it shows | Read |
 |---|---|---|
 | **Build** | Code, config and data kept apart · raw → staging → presentation · a readiness gate that runs the pipeline exactly once, only when all five sources have landed · JSON-Schema contract between pipeline and front end · tests for every promise | [build.md](docs/build.md) |
-| **Ship** | CI on every PR · CD to Cloud Run with keyless (OIDC) login · GitOps: Terraform planned on the PR, applied on merge · branch protection, CODEOWNERS, issues → PRs → releases | [ship.md](docs/ship.md) |
+| **Ship** | Shift-left testing: CI tests on every PR, live smoke test after every deploy ([testing.md](docs/testing.md)) · CD to Cloud Run with keyless (OIDC) login · GitOps: Terraform planned on the PR, applied on merge · branch protection, CODEOWNERS, issues → PRs → releases | [ship.md](docs/ship.md) |
 | **Run** | GCP platform as code · one least-privilege identity per job · event-driven trigger (Eventarc) · late-delivery alert · access as code | [run.md](docs/run.md) |
 
 Business logic — KPI definitions and source-to-metric mapping — lives in [metrics.md](docs/metrics.md). How changes are made: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -63,7 +63,7 @@ deploy/              what runs in the cloud: Cloud Run job + service, per-enviro
 infra/               Terraform: bucket, registry, identities, keyless GitHub login
 .github/workflows/   ci.yml · cd.yml · infra.yml (plan on PR, apply on merge)
 scripts/             one-time GCP bootstrap (the imperative twin of infra/)
-docs/                build.md · ship.md · run.md · metrics.md
+docs/                build.md · ship.md · run.md · testing.md · metrics.md
 ```
 
 ## Status
