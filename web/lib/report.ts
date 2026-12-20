@@ -5,7 +5,7 @@ import path from "node:path";
 export type Status = "confirmed" | "provisional" | "unavailable";
 export type Unit = "usd" | "count" | "ratio";
 export interface Domain { id: string; name: string; question: string }
-export interface Metric { id: string; domain: string; name: string; unit: Unit; status: Status; rule: string; formula: string; headline?: boolean }
+export interface Metric { id: string; domain: string; name: string; unit: Unit; status: Status; rule: string; formula: string; systems: string[]; headline?: boolean }
 export interface Value { metric_id: string; market: string; period: string; value: number | null; reason: string | null }
 export interface Report {
   contract_version: "1";

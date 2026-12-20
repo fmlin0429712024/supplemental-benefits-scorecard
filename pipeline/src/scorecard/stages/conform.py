@@ -5,6 +5,18 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 
+# Which source systems feed each conformed fact table. Weekly card state needs eligibility too.
+FACT_SYSTEMS = {
+    "eligibility": ["Eligibility"],
+    "cards": ["Card processor", "Eligibility"],
+    "activated_cards": ["Card processor", "Eligibility"],
+    "loads": ["Card processor"],
+    "transactions": ["Card processor"],
+    "rewards": ["Rewards"],
+    "earner_spenders": ["Rewards", "Card processor"],
+}
+
+
 def iso_week(d: str) -> str:
     y, w, _ = date.fromisoformat(d).isocalendar()
     return f"{y}-W{w:02d}"

@@ -98,3 +98,11 @@ def test_every_kpi_explains_its_logic(store):
     assert all(x["formula"] and x["rule"] for x in r["metrics"])
     assert m["EARN-02"]["formula"] == "Unique earners ÷ Eligible members"
     assert m["USE-01"]["formula"] == "sum of transactions.amount"
+
+
+def test_every_kpi_names_its_source_systems(store):
+    m = {x["id"]: x for x in build_report(store, "test-set")["metrics"]}
+    assert m["EARN-01"]["systems"] == ["Rewards"]
+    assert m["EARN-02"]["systems"] == ["Rewards", "Eligibility"]     # ratio inherits both inputs
+    assert m["USE-02"]["systems"] == ["Card processor"]               # no duplicates
+    assert all(x["systems"] for x in m.values())
