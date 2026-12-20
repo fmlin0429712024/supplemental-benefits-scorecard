@@ -31,8 +31,8 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_TERRAFORM_SA }}
       - uses: hashicorp/setup-terraform@v3
-      - name: Format (report only)
-        run: terraform fmt -recursive -diff -check || echo "::warning::run terraform fmt -recursive"
+      - name: Format
+        run: terraform fmt -recursive -diff -check   # fails on any unformatted file
       - run: terraform init -input=false -backend-config="bucket=${{ vars.GCP_PROJECT_ID }}-tfstate"
       - run: terraform validate
       - name: Plan
