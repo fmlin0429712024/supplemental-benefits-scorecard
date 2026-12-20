@@ -79,11 +79,12 @@ Convention: an issue that says *"run AI review"* → the developer adds the labe
 | Event | Does |
 |---|---|
 | PR touching `infra/` | `fmt` → `init` → `validate` → **plan**, shown in the check summary |
-| merge to `main` | **apply** the reviewed plan |
+| merge to `main` | **re-plan and apply** |
 
 - Identity: `scorecard-terraform` via the same keyless login; state in a versioned GCS bucket.
 - `CODEOWNERS` routes `infra/`, `deploy/`, `.github/` to the platform owner.
 - Platform and app change in one repo, one review, one history.
+- **Known limitation:** apply runs a fresh plan, not the exact plan reviewed on the PR. They match unless `main` or the cloud changed in between. The strict fix is to save the reviewed plan as an artifact and apply only that file, failing if it is stale. With a single maintainer and no console changes, the gap is accepted and documented.
 
 ## Keyless login
 
