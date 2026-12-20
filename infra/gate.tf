@@ -5,7 +5,8 @@
 #     -> gate: all five markers? claim the set once -> start the pipeline job
 #   Monday 09:00 -> Scheduler -> gate /deadline -> ERROR log per late set -> email alert
 #
-# The gate service is created here with a placeholder image; CD sets the real image.
+# Terraform owns the gate service's shell (identity, env, scaling) with a placeholder image;
+# CD owns what runs in it (image + command), as for every other service.
 
 locals {
   gate_service = "scorecard-gate-${var.env}"
@@ -47,8 +48,8 @@ resource "google_cloud_run_v2_service" "gate" {
       max_instance_count = 1
     }
     containers {
-      image   = "us-docker.pkg.dev/cloudrun/container/hello" # replaced by CD
-      command = ["python", "-m", "scorecard.gate.server"]
+      # Placeholder that starts on its own; CD sets the real image and command.
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
       env {
         name  = "DATA_ROOT"
         value = "gs://${google_storage_bucket.data.name}"
@@ -68,7 +69,12 @@ resource "google_cloud_run_v2_service" "gate" {
     }
   }
   lifecycle {
-    ignore_changes = [template[0].containers[0].image, client, client_version]
+    ignore_changes = [
+      template[0].containers[0].image,
+      template[0].containers[0].command,
+      template[0].containers[0].args,
+      client, client_version,
+    ]
   }
 }
 
