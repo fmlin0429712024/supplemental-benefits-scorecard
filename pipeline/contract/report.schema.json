@@ -35,7 +35,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "domain", "name", "unit", "status", "rule", "formula"],
+        "required": ["id", "domain", "name", "unit", "status", "rule", "formula", "systems"],
         "properties": {
           "status": {"enum": ["confirmed", "provisional", "unavailable"]},
           "unit": {"enum": ["usd", "count", "ratio"]}

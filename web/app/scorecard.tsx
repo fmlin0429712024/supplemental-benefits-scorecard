@@ -71,7 +71,7 @@ export default function Scorecard({ report }: { report: Report }) {
           <section key={d.id} id={d.id} className="detail">
             <h2>{d.name}</h2>
             <table className="list">
-              <thead><tr><th>KPI</th><th>{market === "ALL" ? "National" : market} · {period}</th><th>Status</th>{logic && <th className="logic">How it is calculated</th>}</tr></thead>
+              <thead><tr><th>KPI</th><th>{market === "ALL" ? "National" : market} · {period}</th><th>Status</th>{logic && <><th className="logic">How it is calculated</th><th className="logic">Source system(s)</th></>}</tr></thead>
               <tbody>
                 {ms.map((m) => {
                   const v = get(m.id);
@@ -80,7 +80,7 @@ export default function Scorecard({ report }: { report: Report }) {
                       <td>{m.name}</td>
                       <td className="val">{fmt(v?.value ?? null, m.unit)}{v?.value === null && <div className="reason">{v.reason}</div>}</td>
                       <td><span className={`st ${m.status}`}>{m.status}</span></td>
-                      {logic && <td className="logic"><code>{m.formula}</code><div>{m.rule}</div></td>}
+                      {logic && <><td className="logic"><code>{m.formula}</code><div>{m.rule}</div></td><td className="logic">{m.systems.join(" + ")}</td></>}
                     </tr>
                   );
                 })}

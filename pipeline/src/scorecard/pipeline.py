@@ -11,7 +11,7 @@ import yaml
 
 from scorecard.stages.audit import audit
 from scorecard.stages.compute import NATIONAL, compute
-from scorecard.stages.conform import conform
+from scorecard.stages.conform import FACT_SYSTEMS, conform
 from scorecard.stages.ingest import ingest
 from scorecard.stages.tokenize import tokenize
 from scorecard.worker.storage import Storage
@@ -20,7 +20,7 @@ log = logging.getLogger("scorecard")
 ROOT = Path(__file__).resolve().parents[2]  # pipeline/
 POLICY = ROOT / "policy" / "metrics.yaml"
 SCHEMA = ROOT / "contract" / "report.schema.json"
-METRIC_FIELDS = ("id", "domain", "name", "unit", "status", "rule", "formula", "headline")
+METRIC_FIELDS = ("id", "domain", "name", "unit", "status", "rule", "formula", "systems", "headline")
 
 
 def formula(m: dict, names: dict[str, str]) -> str:
@@ -29,6 +29,15 @@ def formula(m: dict, names: dict[str, str]) -> str:
         return f"{names[m['numerator']]} ÷ {names[m['denominator']]}"
     verb = {"sum": "sum of", "count_distinct": "distinct count of"}[m["op"]]
     return f"{verb} {m['source']}"
+
+
+def systems(m: dict, by_id: dict[str, dict]) -> list[str]:
+    """Source systems behind a KPI; a ratio inherits its inputs' systems."""
+    if m["op"] == "ratio":
+        found = systems(by_id[m["numerator"]], by_id) + systems(by_id[m["denominator"]], by_id)
+    else:
+        found = FACT_SYSTEMS[m["source"].split(".")[0]]
+    return list(dict.fromkeys(found))  # de-duplicated, order kept
 
 
 def latest_set(storage: Storage) -> str:
@@ -53,7 +62,8 @@ def build_report(storage: Storage, delivery_set: str, env: str = "local") -> dic
         storage.write_text(f"{stage}/conformed/{name}.json", json.dumps(rows))
     values = compute(policy, model)
     names = {m["id"]: m["name"] for m in policy["metrics"]}
-    shown = [{**m, "formula": formula(m, names)} for m in policy["metrics"] if not m.get("helper")]  # helpers feed ratios; not reported
+    by_id = {m["id"]: m for m in policy["metrics"]}
+    shown = [{**m, "formula": formula(m, names), "systems": systems(m, by_id)} for m in policy["metrics"] if not m.get("helper")]  # helpers feed ratios; not reported
     now = datetime.now(timezone.utc)
     return {
         "contract_version": "1",
