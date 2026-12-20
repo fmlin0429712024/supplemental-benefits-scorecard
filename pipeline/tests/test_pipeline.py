@@ -90,3 +90,11 @@ def test_storage_switches_on_data_root(tmp_path):
 def test_storage_blocks_path_escape(tmp_path):
     with pytest.raises(ValueError):
         LocalStorage(tmp_path).write_text("../x", "no")
+
+
+def test_every_kpi_explains_its_logic(store):
+    r = build_report(store, "test-set")
+    m = {x["id"]: x for x in r["metrics"]}
+    assert all(x["formula"] and x["rule"] for x in r["metrics"])
+    assert m["EARN-02"]["formula"] == "Unique earners ÷ Eligible members"
+    assert m["USE-01"]["formula"] == "sum of transactions.amount"
