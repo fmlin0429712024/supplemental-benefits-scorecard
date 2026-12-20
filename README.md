@@ -2,7 +2,9 @@
 
 **A governed executive scorecard for a Medicare Advantage supplemental benefits card — taken from proof of concept to production on Google Cloud by one engineer.**
 
-**[Live demo](https://scorecard-web-dev-51058313466.us-central1.run.app)** · synthetic data · v0.4 · sign in as `david` (national) or `eric` (Texas), password `12345`
+**Live: [prod](https://scorecard-web-prod-51058313466.us-central1.run.app) · [dev](https://scorecard-web-dev-51058313466.us-central1.run.app)** · synthetic data · v0.5 · sign in as `david` (national) or `eric` (Texas), password `12345`
+
+**Delivery:** every change reaches production through automated gates and one human approval — [see the pipeline](docs/pipeline.md).
 
 ## The problem
 
@@ -64,7 +66,7 @@ deploy/              what runs in the cloud: Cloud Run job + service, per-enviro
 infra/               Terraform: bucket, registry, identities, keyless GitHub login
 .github/workflows/   ci.yml · cd.yml · infra.yml (plan on PR, apply on merge)
 scripts/             one-time GCP bootstrap (the imperative twin of infra/)
-docs/                build.md · ship.md · run.md · testing.md · metrics.md · security.md
+docs/                pipeline.md · build.md · ship.md · run.md · testing.md · metrics.md · security.md
 ```
 
 ## Status
