@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Post-deploy smoke test: proves the live gate on a fresh synthetic week.
-#   4 sources land -> no manifest, no claim, no run
-#   5th lands      -> manifest + claim, exactly one pipeline run, report in presentation/
+#   2 of 3 sources land -> no manifest, no claim, no run
+#   3rd lands       -> manifest + claim, exactly one pipeline run, report in presentation/
 # Usage: scripts/smoke-test.sh ENV REGION BUCKET     (needs gcloud, gsutil, pipeline[gcs] installed)
 set -euo pipefail
 ENV=$1; REGION=$2; BUCKET=$3
@@ -14,16 +14,16 @@ land() { python -c "import sys; from scorecard.synth import generate; from score
 generate(from_env('$DATA_ROOT'), '$SET', systems=sys.argv[1:])" "$@"; }
 
 BEFORE=$(count)
-echo "Set $SET: landing 4 of 5 sources"
-land eligibility card_processor card_service_desk rewards
+echo "Set $SET: landing 2 of 3 sources"
+land eligibility card_processor
 sleep 45
-gsutil -q stat "$DATA_ROOT/raw/$SET/_CLAIMED" 2>/dev/null && fail "claimed with only 4 sources"
-[ "$(count)" -eq "$BEFORE" ] || fail "a run started with only 4 sources"
+gsutil -q stat "$DATA_ROOT/raw/$SET/_CLAIMED" 2>/dev/null && fail "claimed with only 2 sources"
+[ "$(count)" -eq "$BEFORE" ] || fail "a run started with only 2 sources"
 
-echo "Landing the 5th source"
-land contact_center
+echo "Landing the 3rd source"
+land rewards
 for _ in $(seq 30); do gsutil -q stat "$DATA_ROOT/raw/$SET/_CLAIMED" 2>/dev/null && break; sleep 10; done
-gsutil -q stat "$DATA_ROOT/raw/$SET/manifest.yaml" || fail "no manifest after 5 sources"
+gsutil -q stat "$DATA_ROOT/raw/$SET/manifest.yaml" || fail "no manifest after 3 sources"
 gsutil -q stat "$DATA_ROOT/raw/$SET/_CLAIMED"      || fail "gate never claimed the set"
 
 for _ in $(seq 60); do gsutil -q stat "$DATA_ROOT/presentation/$SET/report.json" 2>/dev/null && break; sleep 10; done

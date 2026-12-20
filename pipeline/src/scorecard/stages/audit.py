@@ -14,6 +14,8 @@ def audit(manifest: dict, t: dict[str, list[dict]]) -> list[dict]:
     res = []
     for path, meta in manifest["files"].items():
         key = path.removesuffix(".csv").replace("/", ".")
+        if key not in t:  # retired source, skipped at ingest
+            continue
         n = len(t.get(key, []))
         res.append(_check(f"row_count:{key}", "blocking", n == meta["rows"], f"manifest {meta['rows']}, loaded {n}"))
     for key, col in {"eligibility.members": "member_token", "card_processor.card_accounts": "card_id",
@@ -26,7 +28,7 @@ def audit(manifest: dict, t: dict[str, list[dict]]) -> list[dict]:
     res.append(_check("join:card_id", "blocking", orphans == 0, f"{orphans} rows with unknown card"))
     members = {r["member_token"] for r in t["eligibility.members"]}
     unknown = sum(r["member_token"] not in members for k in
-                  ("card_processor.card_accounts", "rewards.rewards_earned", "card_service_desk.calls", "contact_center.calls")
+                  ("card_processor.card_accounts", "rewards.rewards_earned")
                   for r in t[k])
     res.append(_check("join:member", "blocking", unknown == 0, f"{unknown} rows with unknown member"))
     lo, hi = manifest["period_start"], manifest["period_end"]

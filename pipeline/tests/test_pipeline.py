@@ -44,29 +44,36 @@ def test_no_raw_member_ids_in_report(store):
     assert '"member_id"' not in body and "MAZ0" not in body
 
 
-def test_utilization_is_spent_over_issued(store):
+def test_report_shows_three_cards_nine_kpis_eight_weeks(store):
     r = build_report(store, "test-set")
-    for issued, spent, util in zip(_v(r, "USE-01"), _v(r, "USE-02"), _v(r, "USE-03")):
-        if issued["value"]:
-            assert util["value"] == round(spent["value"] / issued["value"], 4)
-        else:
-            assert util["value"] is None and util["reason"]
+    assert [d["id"] for d in r["domains"]] == ["reach", "earn", "use"]
+    assert len(r["metrics"]) == 9 and all(not m.get("helper") for m in r["metrics"])
+    assert len(r["filters"]["periods"]) == 8
+    assert all(v["value"] is not None for v in r["values"] if v["market"] == "ALL")
+
+
+def test_rates_divide_by_the_previous_funnel_step(store):
+    r = build_report(store, "test-set")
+    for el, earners, rate in zip(_v(r, "REACH-01"), _v(r, "EARN-01"), _v(r, "EARN-02")):
+        assert rate["value"] == round(earners["value"] / el["value"], 4)
+
+
+def test_funnel_never_widens(store):
+    r = build_report(store, "test-set")
+    for el, issued in zip(_v(r, "REACH-01"), _v(r, "REACH-02")):
+        assert issued["value"] <= el["value"]
+    for x in _v(r, "REACH-03") + _v(r, "USE-02") + _v(r, "USE-03"):
+        assert 0 <= x["value"] <= 1
 
 
 def test_national_equals_sum_of_markets(store):
     r = build_report(store, "test-set")
-    assert len(r["filters"]["periods"]) == 1
-    for p in r["filters"]["periods"]:
-        nat = next(x["value"] for x in _v(r, "USE-02") if x["period"] == p)
-        parts = sum(x["value"] for x in r["values"]
-                    if x["metric_id"] == "USE-02" and x["period"] == p and x["market"] != "ALL")
-        assert nat == pytest.approx(parts)
-
-
-def test_unavailable_metrics_are_null_with_reason(store):
-    r = build_report(store, "test-set")
-    for x in _v(r, "EARN-01"):
-        assert x["value"] is None and x["reason"]
+    for mid in ("REACH-01", "EARN-03", "USE-01"):
+        for p in r["filters"]["periods"]:
+            nat = next(x["value"] for x in _v(r, mid) if x["period"] == p)
+            parts = sum(x["value"] for x in r["values"]
+                        if x["metric_id"] == mid and x["period"] == p and x["market"] != "ALL")
+            assert nat == pytest.approx(parts)
 
 
 def test_blocking_audit_stops_run(store):

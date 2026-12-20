@@ -16,11 +16,11 @@ A human checks only what a machine cannot judge.
 
 ## The smoke test
 Uses its own delivery name (`smoke-<timestamp>`), so real weeks are never touched.
-1. Land 4 of 5 sources → assert: no `_CLAIMED`, no new run.
-2. Land the 5th → assert: `manifest.yaml` + `_CLAIMED`, a report in `presentation/<set>/`, **exactly one** new run.
+1. Land 2 of 3 sources → assert: no `_CLAIMED`, no new run.
+2. Land the 3rd → assert: `manifest.yaml` + `_CLAIMED`, a report in `presentation/<set>/`, **exactly one** new run.
 
 Run it by hand: `scripts/smoke-test.sh dev us-central1 <bucket>`
 
 ## Rules
 - A bug found by hand gets a test before the fix (TDD on bugs).
-- Test names are the test plan: `test_four_markers_wait_fifth_runs` says what it proves.
+- Test names are the test plan: `test_partial_markers_wait_last_one_runs` says what it proves.

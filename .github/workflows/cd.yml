@@ -81,17 +81,19 @@ jobs:
             echo "Access: private (IAM only)" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Seed synthetic data if the bucket has none (demo only)
+      - name: Seed the demo delivery set (dev only; deterministic, safe to repeat)
         if: env.ENV == 'dev'
         run: |
-          if ! gsutil -q ls "gs://${BUCKET}/raw/" >/dev/null 2>&1; then
-            pip install -q -e "pipeline[gcs]"
-            DATA_ROOT="gs://${BUCKET}" python -m scorecard.synth
-          fi
+          pip install -q -e "pipeline[gcs]"
+          DATA_ROOT="gs://${BUCKET}" python -m scorecard.synth demo
 
       - name: Run the pipeline once and smoke-test the site
         run: |
-          gcloud run jobs execute scorecard-pipeline-${ENV} --region "$REGION" --wait
+          SET=$([ "$ENV" = dev ] && echo demo || echo latest)
+          if [ "$SET" = demo ]; then  # the gate writes the manifest a few seconds after the seed's markers
+            for _ in $(seq 12); do gsutil -q stat gs://${BUCKET}/raw/demo/manifest.yaml && break; sleep 5; done
+          fi
+          gcloud run jobs execute scorecard-pipeline-${ENV} --region "$REGION" --wait --update-env-vars DELIVERY_SET=$SET
           gsutil -q stat gs://${BUCKET}/presentation/latest/report.json
           # The service is private, so we check readiness instead of calling it:
           # Cloud Run only marks a revision Ready after its startup probe (/api/health) passes.
@@ -104,5 +106,4 @@ jobs:
       - name: Smoke test the live gate (post-deploy)
         if: env.ENV == 'dev'
         run: |
-          pip install -q -e "pipeline[gcs]"
           scripts/smoke-test.sh "$ENV" "$REGION" "$BUCKET"

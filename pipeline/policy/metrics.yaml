@@ -1,78 +1,52 @@
-# Metric policy: the only place metric logic lives.
-# Ops: sum | count_distinct | ratio (of two metric ids)
+# Metric policy: the only place metric logic lives. Mirrors docs/metrics.md.
+# One funnel: Eligible -> Reach -> Earn -> Use. Every rate divides by the step before it.
+# op: sum | count_distinct (over a conformed fact table) | ratio (of two metric ids)
 # status: confirmed | provisional | unavailable
-version: 1
+# helper: true = an input to a ratio, computed but not shown.
+version: 2
 program: MA Benefit Card
 domains:
-  - {id: reach,     name: Reach,              question: "Are eligible members getting and activating cards?"}
-  - {id: earn,      name: Earn,               question: "Are members earning rewards for healthy activities?"}
-  - {id: use,       name: Use,                question: "Are members using the dollars on their card?"}
-  - {id: care_gaps, name: Care Gaps,          question: "Is the card helping close care gaps?"}
-  - {id: service,   name: Member Service,     question: "Is the member service experience good?"}
-  - {id: overall,   name: Overall Engagement, question: "Across all areas, is the program working?"}
+  - {id: reach, name: Reach, question: "Are eligible members getting and activating their cards?"}
+  - {id: earn,  name: Earn,  question: "Are members earning rewards for healthy activities?"}
+  - {id: use,   name: Use,   question: "Are members spending the dollars on their card?"}
 
 metrics:
-  # ---- Use (Hello World focus) ----
-  - id: USE-01
-    domain: use
-    name: Dollars issued
-    unit: usd
-    op: sum
-    source: loads.amount
-    date_field: loads.load_date
-    rule: Sum of benefit dollars loaded to cards in the period.
-    status: confirmed
-    headline: true
-  - id: USE-02
-    domain: use
-    name: Dollars spent
-    unit: usd
-    op: sum
-    source: transactions.amount
-    date_field: transactions.txn_date
-    rule: Sum of approved card transactions in the period.
-    status: confirmed
-    headline: true
-  - id: USE-03
-    domain: use
-    name: Utilization rate
-    unit: ratio
-    op: ratio
-    numerator: USE-02
-    denominator: USE-01
-    rule: Dollars spent / dollars issued in the period.
-    status: confirmed
-    headline: true
-  - id: USE-04
-    domain: use
-    name: Members who spent
-    unit: count
-    op: count_distinct
-    source: transactions.member_token
-    date_field: transactions.txn_date
-    rule: Distinct members with at least one transaction in the period.
-    status: confirmed
-  - id: USE-05
-    domain: use
-    name: Eligible members
-    unit: count
-    op: count_distinct
-    source: eligibility.member_token
-    date_field: eligibility.active_in_period
-    rule: Distinct members eligible on any day of the period.
-    status: confirmed
-  - id: USE-06
-    domain: use
-    name: Spender rate
-    unit: ratio
-    op: ratio
-    numerator: USE-04
-    denominator: USE-05
-    rule: Members who spent / eligible members.
-    status: provisional
-  # ---- Placeholders: laid out, not yet sourced ----
-  - {id: REACH-01, domain: reach,     name: Card activation rate,    unit: ratio, op: none, status: unavailable, rule: "Activated cards / eligible members.", reason: "Card activation feed not yet modelled."}
-  - {id: EARN-01,  domain: earn,      name: Rewards earned,          unit: usd,   op: none, status: unavailable, rule: "Sum of rewards earned in the period.", reason: "Rewards feed not yet modelled."}
-  - {id: GAP-01,   domain: care_gaps, name: Gaps closed,             unit: count, op: none, status: unavailable, rule: "Care gaps closed after a card-linked activity.", reason: "No source defined yet."}
-  - {id: SVC-01,   domain: service,   name: First-call resolution,   unit: ratio, op: none, status: unavailable, rule: "Calls resolved on first contact / calls.", reason: "Call center feed not yet modelled."}
-  - {id: ALL-01,   domain: overall,   name: Engaged member rate,     unit: ratio, op: none, status: unavailable, rule: "Members active in any domain / eligible members.", reason: "Depends on other domains."}
+  # ---- Reach ----
+  - {id: REACH-01, domain: reach, name: Eligible members, unit: count, op: count_distinct,
+     source: eligibility.member_token, status: confirmed, headline: true,
+     rule: "Distinct members eligible on any day of the week."}
+  - {id: REACH-02, domain: reach, name: Cards issued, unit: count, op: count_distinct,
+     source: cards.member_token, status: confirmed,
+     rule: "Distinct eligible members with a card issued on or before week end."}
+  - {id: reach_activated, domain: reach, name: Cards activated, unit: count, op: count_distinct,
+     source: activated_cards.member_token, status: confirmed, helper: true,
+     rule: "Distinct eligible members whose card is activated by week end."}
+  - {id: REACH-03, domain: reach, name: Activation rate, unit: ratio, op: ratio,
+     numerator: reach_activated, denominator: REACH-02, status: confirmed,
+     rule: "Cards activated / cards issued, as of week end."}
+  # ---- Earn ----
+  - {id: EARN-01, domain: earn, name: Unique earners, unit: count, op: count_distinct,
+     source: rewards.member_token, status: confirmed,
+     rule: "Distinct members with a reward earned in the week."}
+  - {id: EARN-02, domain: earn, name: Earner rate, unit: ratio, op: ratio,
+     numerator: EARN-01, denominator: REACH-01, status: confirmed, headline: true,
+     rule: "Unique earners / eligible members."}
+  - {id: EARN-03, domain: earn, name: Rewards earned, unit: usd, op: sum,
+     source: rewards.amount, status: confirmed,
+     rule: "Sum of reward dollars earned in the week."}
+  # ---- Use ----
+  - {id: USE-01, domain: use, name: Dollars spent, unit: usd, op: sum,
+     source: transactions.amount, status: confirmed,
+     rule: "Sum of card transactions in the week."}
+  - {id: use_loaded, domain: use, name: Dollars loaded, unit: usd, op: sum,
+     source: loads.amount, status: confirmed, helper: true,
+     rule: "Sum of dollars loaded to cards in the week."}
+  - {id: USE-02, domain: use, name: Utilization rate, unit: ratio, op: ratio,
+     numerator: USE-01, denominator: use_loaded, status: confirmed, headline: true,
+     rule: "Dollars spent / dollars loaded in the week."}
+  - {id: use_earner_spenders, domain: use, name: Earners who spent, unit: count, op: count_distinct,
+     source: earner_spenders.member_token, status: confirmed, helper: true,
+     rule: "Distinct members who earned a reward and made a purchase in the same week."}
+  - {id: USE-03, domain: use, name: Spender rate of earners, unit: ratio, op: ratio,
+     numerator: use_earner_spenders, denominator: EARN-01, status: provisional,
+     rule: "Earners who also spent in the week / unique earners."}

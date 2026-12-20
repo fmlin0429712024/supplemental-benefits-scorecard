@@ -24,6 +24,8 @@ def ingest(storage: Storage, base: str) -> tuple[dict, dict[str, list[dict]]]:
     tables: dict[str, list[dict]] = {}
     for path in manifest["files"]:
         src, fname = path.split("/")
+        if src not in SOURCES:  # a retired source in an old delivery: not part of the contract
+            continue
         tb = fname.rsplit(".", 1)[0]
         schema = SOURCES[src][tb]
         rows = _parse(fname, storage.read_text(f"{base}/{path}"))
