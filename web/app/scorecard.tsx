@@ -10,9 +10,9 @@ function fmt(v: number | null, unit: Metric["unit"]) {
   return v.toLocaleString("en-US");
 }
 
-export default function Scorecard({ report }: { report: Report }) {
+export default function Scorecard({ report, user }: { report: Report; user: { name: string; title: string } }) {
   const { filters, domains, metrics, values, run } = report;
-  const [market, setMarket] = useState("ALL");
+  const [market, setMarket] = useState(filters.markets[0]);  // "ALL" for national roles, own state otherwise
   const [period, setPeriod] = useState(filters.periods.at(-1)!);
   const [logic, setLogic] = useState(false);
   const idx = useMemo(() => {
@@ -21,14 +21,19 @@ export default function Scorecard({ report }: { report: Report }) {
     return m;
   }, [values]);
   const get = (id: string, mk = market, p = period) => idx.get(`${id}|${mk}|${p}`);
-  const states = filters.markets.filter((m) => m !== "ALL");
+  const cols = filters.markets;  // only what this user may see
 
   return (
     <main>
       {run.data_kind !== "real" && (
         <div className="banner">{run.data_kind.toUpperCase()} DATA · not real member data · run {run.run_id}</div>
       )}
-      <h1>{run.program} · Executive Scorecard</h1>
+      <header className="top">
+        <h1>{run.program} · Executive Scorecard</h1>
+        <form method="post" action="/api/logout" className="who">
+          <span>{user.name} · {user.title}</span><button type="submit">Sign out</button>
+        </form>
+      </header>
 
       <section className="controls">
         <label>State
@@ -87,12 +92,12 @@ export default function Scorecard({ report }: { report: Report }) {
               </tbody>
             </table>
             <table>
-              <thead><tr><th>KPI · {period}</th><th>National</th>{states.map((s) => <th key={s}>{s}</th>)}</tr></thead>
+              <thead><tr><th>KPI · {period}</th>{cols.map((s) => <th key={s}>{s === "ALL" ? "National" : s}</th>)}</tr></thead>
               <tbody>
                 {ms.map((m) => (
                   <tr key={m.id}>
                     <td title={m.rule}>{m.name}</td>
-                    {["ALL", ...states].map((s) => <td key={s}>{fmt(get(m.id, s)?.value ?? null, m.unit)}</td>)}
+                    {cols.map((s) => <td key={s}>{fmt(get(m.id, s)?.value ?? null, m.unit)}</td>)}
                   </tr>
                 ))}
               </tbody>

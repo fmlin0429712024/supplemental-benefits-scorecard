@@ -19,5 +19,8 @@ spec:
             limits: {cpu: "1", memory: 512Mi}
           env:
             - {name: DATA_ROOT, value: "gs://${BUCKET}"}
+            - name: SESSION_SECRET            # signs sign-in cookies (lib/auth.ts)
+              valueFrom:
+                secretKeyRef: {name: scorecard-session-key, key: latest}
           startupProbe:
             httpGet: {path: /api/health}

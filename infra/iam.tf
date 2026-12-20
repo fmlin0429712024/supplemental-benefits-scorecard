@@ -53,3 +53,23 @@ import {
   to = google_secret_manager_secret.salt
   id = "projects/linkhealth-care-2024/secrets/scorecard-token-salt"
 }
+
+# Web session-signing key (v0.4 sign-in). Same pattern as the salt: the secret is declared here,
+# its value never enters Terraform state. CD adds the first version (random) if none exists.
+resource "google_secret_manager_secret" "session" {
+  secret_id = "scorecard-session-key"
+  replication {
+    auto {}
+  }
+}
+resource "google_secret_manager_secret_iam_member" "web_session" {
+  secret_id = google_secret_manager_secret.session.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${local.web}"
+}
+resource "google_secret_manager_secret_iam_member" "deployer_session" {
+  for_each  = toset(["roles/secretmanager.viewer", "roles/secretmanager.secretVersionAdder"])
+  secret_id = google_secret_manager_secret.session.id
+  role      = each.value
+  member    = "serviceAccount:${local.deployer}"
+}

@@ -52,6 +52,15 @@ jobs:
           docker build -t "$IMAGE_PIPELINE" pipeline && docker push "$IMAGE_PIPELINE"
           docker build -t "$IMAGE_WEB" web && docker push "$IMAGE_WEB"
 
+      - name: Ensure the session-signing key has a value
+        run: |
+          # The secret is created by Terraform (infra apply may still be running on this merge): wait for it.
+          for _ in $(seq 30); do gcloud secrets versions list scorecard-session-key --limit 1 >/dev/null 2>&1 && break; sleep 10; done
+          if [ -z "$(gcloud secrets versions list scorecard-session-key --filter state=ENABLED --format 'value(name)' --limit 1)" ]; then
+            openssl rand -hex 32 | tr -d '\n' | gcloud secrets versions add scorecard-session-key --data-file=-
+            echo "Session key: first version created" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Deploy pipeline job and web service
         run: |
           envsubst < deploy/backend.yaml  > /tmp/backend.yaml

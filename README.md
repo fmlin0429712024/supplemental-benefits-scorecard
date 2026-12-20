@@ -2,7 +2,7 @@
 
 **A governed executive scorecard for a Medicare Advantage supplemental benefits card — taken from proof of concept to production on Google Cloud by one engineer.**
 
-**[Live demo](https://scorecard-web-dev-51058313466.us-central1.run.app)** · synthetic data · v0.2
+**[Live demo](https://scorecard-web-dev-51058313466.us-central1.run.app)** · synthetic data · v0.4 · sign in as `david` (national) or `eric` (Texas), password `12345`
 
 ## The problem
 
@@ -27,6 +27,7 @@ flowchart LR
 |---|---|---|
 | **Build** | Code, config and data kept apart · raw → staging → presentation · a readiness gate that runs the pipeline exactly once, only when every source has landed · JSON-Schema contract between pipeline and front end · tests for every promise | [build.md](docs/build.md) |
 | **Ship** | Shift-left testing: CI tests on every PR, live smoke test after every deploy ([testing.md](docs/testing.md)) · CD to Cloud Run with keyless (OIDC) login · GitOps: Terraform planned on the PR, applied on merge · branch protection, CODEOWNERS, issues → PRs → releases | [ship.md](docs/ship.md) |
+| **Secure** | Sign-in stub (swap point for SSO) · role-based access filtered on the server: David sees the nation, Eric only Texas · signed sessions, key in Secret Manager · proven by a CI security test | [security.md](docs/security.md) |
 | **Run** | GCP platform as code · one least-privilege identity per job · event-driven trigger (Eventarc) · late-delivery alert · access as code | [run.md](docs/run.md) |
 
 Business logic — KPI definitions and source-to-metric mapping — lives in [metrics.md](docs/metrics.md). How changes are made: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -63,7 +64,7 @@ deploy/              what runs in the cloud: Cloud Run job + service, per-enviro
 infra/               Terraform: bucket, registry, identities, keyless GitHub login
 .github/workflows/   ci.yml · cd.yml · infra.yml (plan on PR, apply on merge)
 scripts/             one-time GCP bootstrap (the imperative twin of infra/)
-docs/                build.md · ship.md · run.md · testing.md · metrics.md
+docs/                build.md · ship.md · run.md · testing.md · metrics.md · security.md
 ```
 
 ## Status
@@ -73,4 +74,4 @@ docs/                build.md · ship.md · run.md · testing.md · metrics.md
 | v0.1 | Pipeline, contract, web, CI/CD to Cloud Run (one area — *Use* — fully computed; five laid out) |
 | v0.2 | Event-driven run: readiness gate, Eventarc trigger, deadline alert; Terraform under GitOps |
 | v0.3 | Business logic: one executive funnel, Reach → Earn → Use — nine KPIs, 8 weeks, by state ([metrics.md](docs/metrics.md)) |
-| **Next — v0.4** | Security: sign-in and role-based access (national vs. state) |
+| v0.4 | Security: sign-in and role-based access, national vs. state ([security.md](docs/security.md)) |
