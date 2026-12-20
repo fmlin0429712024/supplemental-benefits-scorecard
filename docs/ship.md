@@ -62,6 +62,18 @@ CI green ──► dev: build · deploy · smoke test ──► ⏸ approval ─
 
 Every dev deploy ends with a live smoke test — see [testing.md](testing.md).
 
+## AI review (optional) — `.github/workflows/ai-review.yml`
+
+| | |
+|---|---|
+| Turn on | add the label **`claude-review`** to a PR; remove + re-add to run again |
+| Does | sends the diff to Claude Haiku, posts one comment: Summary · Risks · Tests · Verdict |
+| Never | blocks a merge (advisory, not a required check) · runs on fork PRs (key can't be spent by strangers) |
+| Key | `ANTHROPIC_API_KEY` in repo **Secrets** (encrypted, masked in logs) — never in Variables |
+| Cost | off by default; a few cents per run |
+
+Convention: an issue that says *"run AI review"* → the developer adds the label when opening the PR.
+
 ## Infra — `.github/workflows/infra.yml` (GitOps)
 
 | Event | Does |
