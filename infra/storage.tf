@@ -4,7 +4,7 @@ resource "google_storage_bucket" "data" {
   location                    = var.region
   uniform_bucket_level_access = true
   force_destroy               = false
-  lifecycle_rule {                       # keep staging lean: intermediate JSON expires after 30 days
+  lifecycle_rule { # keep staging lean: intermediate JSON expires after 30 days
     condition {
       age            = 30
       matches_prefix = ["staging/"]
@@ -17,7 +17,7 @@ resource "google_artifact_registry_repository" "images" {
   repository_id = "scorecard"
   location      = var.region
   format        = "DOCKER"
-  cleanup_policies {                     # keep the 10 newest images, so storage cost stays flat
+  cleanup_policies { # keep the 10 newest images, so storage cost stays flat
     id     = "keep-recent"
     action = "KEEP"
     most_recent_versions { keep_count = 10 }

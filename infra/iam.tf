@@ -25,8 +25,7 @@ resource "google_storage_bucket_iam_member" "web_read" {
 
 # What CD may do in the project.
 resource "google_project_iam_member" "deployer" {
-  for_each = toset(["roles/run.admin", "roles/artifactregistry.writer",
-                    "roles/iam.serviceAccountUser", "roles/storage.objectViewer"])
+  for_each = toset(["roles/run.admin", "roles/artifactregistry.writer", "roles/iam.serviceAccountUser", "roles/storage.objectViewer"])
   project  = var.project_id
   role     = each.value
   member   = "serviceAccount:${local.deployer}"
