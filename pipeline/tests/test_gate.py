@@ -76,3 +76,10 @@ def test_overdue_names_missing_sources(store):
     for s in SYSTEMS[1:]:
         signal(store, s)
     assert overdue(store) == {}
+
+
+def test_gate_names_the_claimed_set_for_the_job():
+    # Bug #11: the job ran "latest" (alphabetical last), not the set the gate claimed.
+    from scorecard.gate.server import run_request
+    env = run_request("smoke-20261220")["overrides"]["containerOverrides"][0]["env"]
+    assert {"name": "DELIVERY_SET", "value": "smoke-20261220"} in env

@@ -26,14 +26,19 @@ def _log(severity: str, msg: str, **fields) -> None:
     print(json.dumps({"severity": severity, "message": msg, **fields}), flush=True)
 
 
-def start_job() -> str:
+def run_request(delivery_set: str) -> dict:
+    """Body for jobs:run. Names the claimed set; never let the job guess "latest"."""
+    return {"overrides": {"containerOverrides": [{"env": [{"name": "DELIVERY_SET", "value": delivery_set}]}]}}
+
+
+def start_job(delivery_set: str) -> str:
     project, region, job = (os.environ[k] for k in ("PROJECT_ID", "REGION", "PIPELINE_JOB"))
     meta = urllib.request.Request(
         "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
         headers={"Metadata-Flavor": "Google"})
     token = json.load(urllib.request.urlopen(meta, timeout=5))["access_token"]
     url = f"https://run.googleapis.com/v2/projects/{project}/locations/{region}/jobs/{job}:run"
-    req = urllib.request.Request(url, data=b"{}", method="POST",
+    req = urllib.request.Request(url, data=json.dumps(run_request(delivery_set)).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
     return json.load(urllib.request.urlopen(req, timeout=30)).get("name", "")
 
@@ -63,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
             name = json.loads(body).get("name", "")
         d = on_marker(storage, name)
         if d.action == "run":
-            execution = start_job()
+            execution = start_job(d.delivery_set)
             _log("INFO", f"delivery set {d.delivery_set} complete; pipeline started",
                  delivery_set=d.delivery_set, execution=execution)
         elif d.action != "ignored":
