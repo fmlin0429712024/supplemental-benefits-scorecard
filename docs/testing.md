@@ -7,6 +7,7 @@ A human checks only what a machine cannot judge.
 |---|---|---|---|---|
 | Unit + integration | Is the code right? | `pipeline/tests/` (15 tests), local files | Every PR and push — `ci.yml` | Unit / integration test |
 | End-to-end (offline) | Does the whole line run? synth → gate → pipeline → report | `ci.yml` e2e step | Every PR and push | System test |
+| Security (web) | Can only the right people see the right states? | `scripts/web-auth-test.sh` | Every PR — `ci.yml` web job | Security / access test |
 | Smoke (post-deploy) | Does the *live* system work? | `scripts/smoke-test.sh` | Last step of every dev deploy — `cd.yml` | Deployment verification |
 | Acceptance | Is it what the business needs? Are the numbers right? | People, against the live site | Each release | UAT |
 

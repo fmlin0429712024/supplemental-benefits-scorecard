@@ -1,0 +1,7 @@
+{
+  "_comment": "Demo users and roles (RBAC). Passwords are published on the sign-in page on purpose: this is an authentication stub. Real deployments swap lib/auth.ts:currentUser() for SSO and keep this role map.",
+  "users": {
+    "david": {"name": "David", "title": "National Manager", "states": "ALL", "password_sha256": "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5"},
+    "eric":  {"name": "Eric",  "title": "Texas Manager",    "states": ["TX"], "password_sha256": "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5"}
+  }
+}

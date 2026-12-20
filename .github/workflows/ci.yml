@@ -33,6 +33,16 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - name: Security test — sign-in and RBAC against the built app
+        working-directory: .
+        env: {DATA_ROOT: ./data, PYTHONPATH: pipeline/src, SESSION_SECRET: ci-only}
+        run: |
+          pip install -q -e pipeline
+          python -m scorecard.synth && python -m scorecard.gate --run
+          (cd web && DATA_ROOT=../data npx next start -p 3000 &) && sleep 8
+          scripts/web-auth-test.sh http://localhost:3000
 
   images:
     needs: [pipeline, web]
