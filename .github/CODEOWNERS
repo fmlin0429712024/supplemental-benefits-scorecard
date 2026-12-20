@@ -1,0 +1,5 @@
+# Platform-owned paths: changes here need the platform owner's review.
+/infra/              @fmlin0429712024
+/deploy/             @fmlin0429712024
+/.github/            @fmlin0429712024
+/scripts/            @fmlin0429712024

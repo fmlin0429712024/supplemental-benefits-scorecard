@@ -11,7 +11,7 @@ gcloud config set project "$PROJECT_ID"
 
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
   secretmanager.googleapis.com iamcredentials.googleapis.com storage.googleapis.com \
-  sts.googleapis.com billingbudgets.googleapis.com
+  sts.googleapis.com billingbudgets.googleapis.com cloudresourcemanager.googleapis.com
 
 # Cost guardrail first: email when gross usage (before credits) passes $10 and $20 a month.
 # exclude-all-credits matters: with credits included the net cost stays $0 and never alerts.
@@ -50,19 +50,31 @@ done
 gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
   --member="serviceAccount:$DEPLOYER" --role=roles/storage.objectAdmin >/dev/null
 
+# Terraform: remote state bucket (versioned) and the platform identity that runs infra.yml
+gcloud storage buckets create "gs://${PROJECT_ID}-tfstate" --location="$REGION" --uniform-bucket-level-access || true
+gcloud storage buckets update "gs://${PROJECT_ID}-tfstate" --versioning >/dev/null
+gcloud iam service-accounts create scorecard-terraform || true
+TF_SA=scorecard-terraform@${PROJECT_ID}.iam.gserviceaccount.com
+for role in roles/editor roles/iam.securityAdmin roles/iam.workloadIdentityPoolAdmin; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$TF_SA" --role="$role" --condition=None >/dev/null
+done
+
 # Workload Identity Federation: GitHub Actions from this repo only, no keys
 gcloud iam workload-identity-pools create github --location=global || true
 gcloud iam workload-identity-pools providers create-oidc github --location=global --workload-identity-pool=github \
   --issuer-uri=https://token.actions.githubusercontent.com \
   --attribute-mapping=google.subject=assertion.sub,attribute.repository=assertion.repository \
   --attribute-condition="assertion.repository=='${GITHUB_REPO}'" || true
-gcloud iam service-accounts add-iam-policy-binding "$DEPLOYER" --role=roles/iam.workloadIdentityUser \
-  --member="principalSet://iam.googleapis.com/projects/${PN}/locations/global/workloadIdentityPools/github/attribute.repository/${GITHUB_REPO}"
+for SA in "$DEPLOYER" "$TF_SA"; do
+  gcloud iam service-accounts add-iam-policy-binding "$SA" --role=roles/iam.workloadIdentityUser \
+    --member="principalSet://iam.googleapis.com/projects/${PN}/locations/global/workloadIdentityPools/github/attribute.repository/${GITHUB_REPO}" >/dev/null
+done
 
 cat <<OUT
 Set these as GitHub repository variables (Settings > Variables):
   GCP_PROJECT_ID   = $PROJECT_ID
   GCP_WIF_PROVIDER = projects/${PN}/locations/global/workloadIdentityPools/github/providers/github
   GCP_DEPLOY_SA    = $DEPLOYER
+  GCP_TERRAFORM_SA = $TF_SA
 Then load synthetic data:  DATA_ROOT=gs://$BUCKET PYTHONPATH=pipeline/src python -m scorecard.synth
 OUT

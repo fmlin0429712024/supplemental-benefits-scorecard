@@ -1,0 +1,44 @@
+# GitOps for the platform: infra/ changes are planned on the PR and applied on merge.
+name: Infra
+on:
+  pull_request:
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+  push:
+    branches: [main]
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: infra-dev
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    # Skipped until the platform identity exists (repository variable GCP_TERRAFORM_SA).
+    if: vars.GCP_TERRAFORM_SA != ''
+    runs-on: ubuntu-latest
+    environment: dev
+    defaults: {run: {working-directory: infra}}
+    env:
+      TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}   # kept out of the public repo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_TERRAFORM_SA }}
+      - uses: hashicorp/setup-terraform@v3
+      - name: Format (report only)
+        run: terraform fmt -recursive -diff -check || echo "::warning::run terraform fmt -recursive"
+      - run: terraform init -input=false -backend-config="bucket=${{ vars.GCP_PROJECT_ID }}-tfstate"
+      - run: terraform validate
+      - name: Plan
+        run: |
+          terraform plan -input=false -no-color -var-file=dev.tfvars -out=tfplan | tee plan.txt
+          { echo '### Terraform plan'; echo '```'; tail -n 60 plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Apply (main only)
+        if: github.event_name == 'push'
+        run: terraform apply -input=false tfplan

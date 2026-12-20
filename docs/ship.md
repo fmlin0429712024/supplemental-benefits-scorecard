@@ -47,6 +47,17 @@ flowchart LR
 - Commit SHA tag = every deploy traceable; rollback = redeploy an older tag.
 - Skipped automatically until GCP variables exist.
 
+## Infra — `.github/workflows/infra.yml` (GitOps)
+
+| Event | Does |
+|---|---|
+| PR touching `infra/` | `fmt` → `init` → `validate` → **plan**, shown in the check summary |
+| merge to `main` | **apply** the reviewed plan |
+
+- Identity: `scorecard-terraform` via the same keyless login; state in a versioned GCS bucket.
+- `CODEOWNERS` routes `infra/`, `deploy/`, `.github/` to the platform owner.
+- Platform and app change in one repo, one review, one history.
+
 ## Keyless login
 
 ```mermaid

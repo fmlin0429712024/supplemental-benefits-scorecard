@@ -16,6 +16,13 @@ flowchart LR
     JOB["Cloud Run Job<br/>scorecard-pipeline-dev"]
     SVC["Cloud Run Service<br/>scorecard-web-dev"]
     SM["Secret Manager<br/>token salt"]
+    EV["Eventarc<br/>object finalized"]
+    GATE["Cloud Run Service<br/>scorecard-gate-dev"]
+    SCH["Cloud Scheduler<br/>Mon 09:00"]
+    AL["Alert policy → email"]
+    Bucket -- new _SUCCESS --> EV --> GATE
+    GATE -- all 5? start --> JOB
+    SCH -- /deadline --> GATE -- ERROR log --> AL
     AR -. image .-> JOB & SVC
     JOB -- read raw / write staging+presentation --> Bucket
     SM -. salt .-> JOB
@@ -34,6 +41,7 @@ Cloud Storage ≠ file system. It's object storage; `raw/` etc. are key prefixes
 | `storage.tf` | bucket (+ staging expires 30d), registry (keep newest 10 images) |
 | `iam.tf` | 3 service accounts + roles, salt secret (value kept out of state) |
 | `github_oidc.tf` | Workload Identity pool + provider for this repo only |
+| `gate.tf` | gate service, Eventarc trigger, deadline scheduler, late-delivery email alert, 2 identities |
 | `budget.tf` | monthly alert on gross usage (optional) |
 
 ```bash
@@ -53,6 +61,9 @@ terraform apply -var-file=dev.tfvars
 | `scorecard-deployer` (CD) | deploy Cloud Run, push images, seed dev bucket | read secrets, change IAM |
 | `scorecard-pipeline` (job) | read/write bucket, read salt | deploy anything |
 | `scorecard-web` (service) | read bucket | write anything |
+| `scorecard-gate` (gate) | read markers, write manifest/claim, start the job | deploy, read secrets |
+| `scorecard-events` (Eventarc, Scheduler) | call the gate | anything else |
+| `scorecard-terraform` (Infra workflow) | manage the platform | — used only by reviewed merges |
 | You (owner/admin) | everything, incl. repo variables | — |
 
 One identity per job. A leak in one doesn't open the others.
@@ -88,6 +99,7 @@ A browser sends no Google identity token, so a private service answers 403 even 
 
 | Question | Where |
 |---|---|
+| Did all sources arrive? | gate logs: `present` / `missing` per marker; Monday email if late |
 | Did this week's run pass? | Cloud Run → Jobs → executions (exit code) |
 | Why did it fail? | Logs Explorer, `resource.type="cloud_run_job"` — audit failure names the check |
 | Which data did it use? | `staging/<set>/audits.json`, `report.json → run` |

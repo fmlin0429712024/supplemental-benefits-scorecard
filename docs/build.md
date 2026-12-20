@@ -72,12 +72,34 @@ flowchart LR
 
 | Layer | What | Why |
 |---|---|---|
-| raw | files as delivered, 1 folder per system + manifest | untouched record |
+| raw | files as delivered, 1 folder per system, a `_SUCCESS` marker each; manifest + claim written by the gate | untouched record |
 | staging | JSON per table → conformed model → audits | trace any number back to a row |
 | presentation | `report.json` + `report.html` | what people read |
 
 - Same set name in all three layers (`synthetic-2026-W48`) = one line from raw to report.
 - `latest/` = newest week; web reads it. Older weeks stay as history.
+
+## Readiness gate — run once, only when every source has delivered
+
+```mermaid
+flowchart LR
+  S1["source lands files"] --> M["raw/&lt;set&gt;/&lt;system&gt;/_SUCCESS"]
+  M --> G{"gate: all 5 markers?"}
+  G -- no --> W["wait"]
+  G -- yes --> MF["write manifest.yaml<br/>from the markers"] --> C{"create _CLAIMED<br/>only if absent"}
+  C -- won --> R["start pipeline"]
+  C -- lost --> N["already claimed: no-op"]
+```
+
+| Rule | How |
+|---|---|
+| no partial runs | gate starts nothing until every expected system has a marker |
+| exactly once | `_CLAIMED` is created with an atomic *create-if-absent*; duplicates and races lose |
+| manifest = sum of markers | each marker lists its files and row counts; the gate assembles them |
+| late sets are visible | deadline check lists every unclaimed set and its missing systems |
+
+Locally: `make all` = synth (files + markers) → `python -m scorecard.gate --run`.
+In the cloud the same `on_marker()` runs on bucket events — see [Run](run.md).
 
 ## Pipeline
 
@@ -125,6 +147,7 @@ Worker = pipeline entrypoint: read env → pick storage → run → exit non-zer
 | Promise | Guarded by |
 |---|---|
 | valid report + HTML every run | `test_end_to_end_writes_valid_report` |
+| four markers wait, fifth runs; repeats and races run once | `test_gate.py` |
 | no raw member IDs anywhere | `test_no_raw_member_ids_in_report`, `test_staging_…` |
 | ratio = numerator ÷ denominator, else null + reason | `test_utilization_is_spent_over_issued` |
 | national = Σ markets | `test_national_equals_sum_of_markets` |

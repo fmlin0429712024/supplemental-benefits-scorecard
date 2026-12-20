@@ -28,3 +28,16 @@ variable "manage_budget" {
   default     = false
   description = "true only where no budget exists yet (the bootstrap script already made one in dev)"
 }
+variable "alert_email" {
+  type        = string
+  description = "Who is told when a delivery set misses its deadline"
+}
+variable "deadline_cron" {
+  type        = string
+  default     = "0 9 * * 1" # Mondays 09:00: last week's set must be complete
+  description = "When to check for incomplete delivery sets (Cloud Scheduler cron)"
+}
+variable "time_zone" {
+  type    = string
+  default = "America/Chicago"
+}
