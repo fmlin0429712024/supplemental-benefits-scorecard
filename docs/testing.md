@@ -1,0 +1,26 @@
+# Testing strategy
+
+**Shift left:** every check is code, runs automatically, and runs as early as it can.
+A human checks only what a machine cannot judge.
+
+| Layer | Question it answers | Where | When | Classic name |
+|---|---|---|---|---|
+| Unit + integration | Is the code right? | `pipeline/tests/` (15 tests), local files | Every PR and push — `ci.yml` | Unit / integration test |
+| End-to-end (offline) | Does the whole line run? synth → gate → pipeline → report | `ci.yml` e2e step | Every PR and push | System test |
+| Smoke (post-deploy) | Does the *live* system work? | `scripts/smoke-test.sh` | Last step of every dev deploy — `cd.yml` | Deployment verification |
+| Acceptance | Is it what the business needs? Are the numbers right? | People, against the live site | Each release | UAT |
+
+## How to read a failure
+- **CI red** → the code is wrong. Nothing merges, nothing deploys.
+- **CD red at smoke** → the code passed, but the cloud wiring broke (Eventarc, IAM, gate, job). Fix before the next release.
+
+## The smoke test
+Uses its own delivery name (`smoke-<timestamp>`), so real weeks are never touched.
+1. Land 4 of 5 sources → assert: no `_CLAIMED`, no new run.
+2. Land the 5th → assert: `manifest.yaml` + `_CLAIMED`, a report in `presentation/<set>/`, **exactly one** new run.
+
+Run it by hand: `scripts/smoke-test.sh dev us-central1 <bucket>`
+
+## Rules
+- A bug found by hand gets a test before the fix (TDD on bugs).
+- Test names are the test plan: `test_four_markers_wait_fifth_runs` says what it proves.

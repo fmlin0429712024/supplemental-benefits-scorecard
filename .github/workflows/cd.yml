@@ -100,3 +100,9 @@ jobs:
           URL=$(gcloud run services describe scorecard-web-${ENV} --region "$REGION" --format 'value(status.url)')
           test "$READY" = "True"
           echo "Deployed: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke test the live gate (post-deploy)
+        if: env.ENV == 'dev'
+        run: |
+          pip install -q -e "pipeline[gcs]"
+          scripts/smoke-test.sh "$ENV" "$REGION" "$BUCKET"
