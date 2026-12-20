@@ -27,3 +27,8 @@ table { width:100%; margin-top:12px; border-collapse:collapse; font-size:13px; }
 th, td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:right; }
 th:first-child, td:first-child { text-align:left; }
 footer { color:var(--muted); font-size:12px; margin-top:24px; }
+
+.controls .toggle { flex-direction:row; align-items:center; margin-left:auto; color:var(--ink); font-size:13px; cursor:pointer; }
+table.list .val { font-weight:600; font-size:15px; }
+th.logic, td.logic { text-align:left; color:var(--muted); font-size:12px; max-width:420px; }
+td.logic code { color:var(--ink); background:#eef2f6; padding:1px 5px; border-radius:4px; }

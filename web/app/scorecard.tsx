@@ -14,6 +14,7 @@ export default function Scorecard({ report }: { report: Report }) {
   const { filters, domains, metrics, values, run } = report;
   const [market, setMarket] = useState("ALL");
   const [period, setPeriod] = useState(filters.periods.at(-1)!);
+  const [logic, setLogic] = useState(false);
   const idx = useMemo(() => {
     const m = new Map<string, Value>();
     for (const v of values) m.set(`${v.metric_id}|${v.market}|${v.period}`, v);
@@ -42,6 +43,7 @@ export default function Scorecard({ report }: { report: Report }) {
         </label>
         <label className="off">Plan<select disabled><option>All</option></select></label>
         <label className="off">Group<select disabled><option>All</option></select></label>
+        <label className="toggle"><input type="checkbox" checked={logic} onChange={(e) => setLogic(e.target.checked)} /> Show logic</label>
       </section>
 
       <section className="cards">
@@ -68,19 +70,22 @@ export default function Scorecard({ report }: { report: Report }) {
         return (
           <section key={d.id} id={d.id} className="detail">
             <h2>{d.name}</h2>
-            <div className="kpis">
-              {ms.map((m) => {
-                const v = get(m.id);
-                return (
-                  <div key={m.id} className="kpi" title={m.rule}>
-                    <div className="label">{m.name}</div>
-                    <div className="val">{fmt(v?.value ?? null, m.unit)}</div>
-                    <span className={`st ${m.status}`}>{m.status}</span>
-                    {v?.value === null && <div className="reason">{v.reason}</div>}
-                  </div>
-                );
-              })}
-            </div>
+            <table className="list">
+              <thead><tr><th>KPI</th><th>{market === "ALL" ? "National" : market} · {period}</th><th>Status</th>{logic && <th className="logic">How it is calculated</th>}</tr></thead>
+              <tbody>
+                {ms.map((m) => {
+                  const v = get(m.id);
+                  return (
+                    <tr key={m.id}>
+                      <td>{m.name}</td>
+                      <td className="val">{fmt(v?.value ?? null, m.unit)}{v?.value === null && <div className="reason">{v.reason}</div>}</td>
+                      <td><span className={`st ${m.status}`}>{m.status}</span></td>
+                      {logic && <td className="logic"><code>{m.formula}</code><div>{m.rule}</div></td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
             <table>
               <thead><tr><th>KPI · {period}</th><th>National</th>{states.map((s) => <th key={s}>{s}</th>)}</tr></thead>
               <tbody>
@@ -106,7 +111,7 @@ export default function Scorecard({ report }: { report: Report }) {
           </section>
         );
       })}
-      <footer>Every number traces to a source field and a written rule (hover a KPI). “—” means not supported by data, with the reason shown.</footer>
+      <footer>Every number traces to a source field and a written rule (turn on Show logic). “—” means not supported by data, with the reason shown.</footer>
     </main>
   );
 }

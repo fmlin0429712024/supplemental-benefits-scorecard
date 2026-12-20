@@ -20,7 +20,15 @@ log = logging.getLogger("scorecard")
 ROOT = Path(__file__).resolve().parents[2]  # pipeline/
 POLICY = ROOT / "policy" / "metrics.yaml"
 SCHEMA = ROOT / "contract" / "report.schema.json"
-METRIC_FIELDS = ("id", "domain", "name", "unit", "status", "rule", "headline")
+METRIC_FIELDS = ("id", "domain", "name", "unit", "status", "rule", "formula", "headline")
+
+
+def formula(m: dict, names: dict[str, str]) -> str:
+    """Human-readable calculation, derived from the policy, so the text can never drift from the logic."""
+    if m["op"] == "ratio":
+        return f"{names[m['numerator']]} ÷ {names[m['denominator']]}"
+    verb = {"sum": "sum of", "count_distinct": "distinct count of"}[m["op"]]
+    return f"{verb} {m['source']}"
 
 
 def latest_set(storage: Storage) -> str:
@@ -44,7 +52,8 @@ def build_report(storage: Storage, delivery_set: str, env: str = "local") -> dic
     for name, rows in model["facts"].items():
         storage.write_text(f"{stage}/conformed/{name}.json", json.dumps(rows))
     values = compute(policy, model)
-    shown = [m for m in policy["metrics"] if not m.get("helper")]  # helpers feed ratios; not reported
+    names = {m["id"]: m["name"] for m in policy["metrics"]}
+    shown = [{**m, "formula": formula(m, names)} for m in policy["metrics"] if not m.get("helper")]  # helpers feed ratios; not reported
     now = datetime.now(timezone.utc)
     return {
         "contract_version": "1",

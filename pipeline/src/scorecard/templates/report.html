@@ -29,6 +29,10 @@ select { padding:4px 8px; font:inherit; }
 table { width:100%; margin-top:12px; border-collapse:collapse; font-size:13px; }
 th, td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:right; }
 th:first-child, td:first-child { text-align:left; }
+.controls .toggle { flex-direction:row; align-items:center; margin-left:auto; color:var(--ink); font-size:13px; cursor:pointer; }
+table.list .val { font-weight:600; font-size:15px; }
+th.logic, td.logic { text-align:left; color:var(--muted); font-size:12px; max-width:420px; }
+td.logic code { color:var(--ink); background:#eef2f6; padding:1px 5px; border-radius:4px; }
 footer { color:var(--muted); font-size:12px; margin-top:24px; }
 </style></head>
 <body><main id="app"></main>
@@ -36,7 +40,7 @@ footer { color:var(--muted); font-size:12px; margin-top:24px; }
 <script>
 // Presents the embedded report. Calculates nothing.
 const R = JSON.parse(document.getElementById("report").textContent);
-const S = { market: "ALL", period: R.filters.periods.at(-1) };
+const S = { market: "ALL", period: R.filters.periods.at(-1), logic: false };
 const idx = new Map(R.values.map(v => [`${v.metric_id}|${v.market}|${v.period}`, v]));
 const get = (id, mk = S.market, p = S.period) => idx.get(`${id}|${mk}|${p}`);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -57,21 +61,23 @@ function draw() {
     <label>Week<select id="pd">${opts(R.filters.periods, S.period)}</select></label>
     <label class="off">Plan<select disabled><option>All</option></select></label>
     <label class="off">Group<select disabled><option>All</option></select></label>
+    <label class="toggle"><input type="checkbox" id="lg"${S.logic ? " checked" : ""}> Show logic</label>
   </section>
   <section class="cards">${R.domains.map(d => { const h = ms(d).find(m => m.headline) || ms(d)[0]; const v = h && get(h.id);
     return `<article class="card"><header><h2>${esc(d.name)}</h2><a href="#${d.id}">Details</a></header>
       <p class="q">${esc(d.question)}</p>${h ? `<div class="big">${fmt(v?.value, h.unit)}</div>
       <div class="label">${esc(h.name)} ${st(h)}</div>${reason(v)}` : ""}</article>`; }).join("")}</section>
   ${R.domains.map(d => `<section class="detail" id="${d.id}"><h2>${esc(d.name)}</h2>
-    <div class="kpis">${ms(d).map(m => { const v = get(m.id); return `<div class="kpi" title="${esc(m.rule)}">
-      <div class="label">${esc(m.name)}</div><div class="val">${fmt(v?.value, m.unit)}</div>${st(m)}${reason(v)}</div>`; }).join("")}</div>
+    <table class="list"><thead><tr><th>KPI</th><th>${S.market === "ALL" ? "National" : S.market} · ${S.period}</th><th>Status</th>${S.logic ? "<th class=\"logic\">How it is calculated</th>" : ""}</tr></thead>
+    <tbody>${ms(d).map(m => { const v = get(m.id); return `<tr><td>${esc(m.name)}</td><td class="val">${fmt(v?.value, m.unit)}${reason(v)}</td><td>${st(m)}</td>${S.logic ? `<td class="logic"><code>${esc(m.formula)}</code><div>${esc(m.rule)}</div></td>` : ""}</tr>`; }).join("")}</tbody></table>
     <table><thead><tr><th>KPI · ${S.period}</th><th>National</th>${states.map(s => `<th>${s}</th>`).join("")}</tr></thead>
     <tbody>${ms(d).map(m => `<tr><td title="${esc(m.rule)}">${esc(m.name)}</td>${["ALL", ...states].map(s => `<td>${fmt(get(m.id, s)?.value, m.unit)}</td>`).join("")}</tr>`).join("")}</tbody></table>
     <table><thead><tr><th>KPI · ${S.market === "ALL" ? "National" : S.market} · last ${R.filters.periods.length} weeks</th>${R.filters.periods.map(p => `<th>${p.slice(5)}</th>`).join("")}</tr></thead>
     <tbody>${ms(d).map(m => `<tr><td title="${esc(m.rule)}">${esc(m.name)}</td>${R.filters.periods.map(p => `<td>${fmt(get(m.id, S.market, p)?.value, m.unit)}</td>`).join("")}</tr>`).join("")}</tbody></table>
   </section>`).join("")}
-  <footer>Every number traces to a source field and a written rule (hover a KPI). “—” means not supported by data, with the reason shown.</footer>`;
+  <footer>Every number traces to a source field and a written rule (turn on Show logic). “—” means not supported by data, with the reason shown.</footer>`;
   document.getElementById("mk").onchange = e => { S.market = e.target.value; draw(); };
+  document.getElementById("lg").onchange = e => { S.logic = e.target.checked; draw(); };
   document.getElementById("pd").onchange = e => { S.period = e.target.value; draw(); };
 }
 draw();
