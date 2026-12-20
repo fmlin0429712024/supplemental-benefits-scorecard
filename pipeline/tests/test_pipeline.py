@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from scorecard.gate.core import on_marker
 from scorecard.pipeline import build_report, run, validate
 from scorecard.stages.audit import AuditFailed
 from scorecard.synth import generate
@@ -12,6 +13,7 @@ from scorecard.worker.storage import LocalStorage, from_env
 def store(tmp_path):
     s = LocalStorage(tmp_path)
     generate(s, "test-set", members_per_market=50)
+    on_marker(s, "raw/test-set/eligibility/_SUCCESS")  # all five landed -> gate writes manifest
     return s
 
 

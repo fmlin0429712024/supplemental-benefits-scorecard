@@ -15,6 +15,11 @@ class Storage(Protocol):
     def write_bytes(self, key: str, data: bytes) -> None: ...
     def list(self, prefix: str) -> list[str]: ...
 
+    def exists(self, key: str) -> bool: ...
+    def create_exclusive(self, key: str, data: bytes) -> bool:
+        """Write only if the key does not exist yet. True if this call created it."""
+        ...
+
     def read_text(self, key: str) -> str: ...
     def write_text(self, key: str, text: str) -> None: ...
 
@@ -45,6 +50,19 @@ class LocalStorage(_TextMixin):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(data)
 
+    def exists(self, key: str) -> bool:
+        return self._p(key).is_file()
+
+    def create_exclusive(self, key: str, data: bytes) -> bool:
+        p = self._p(key)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with open(p, "xb") as f:  # O_EXCL: atomic on a local file system
+                f.write(data)
+            return True
+        except FileExistsError:
+            return False
+
     def list(self, prefix: str) -> list[str]:
         base = self._p(prefix)
         if not base.exists():
@@ -68,6 +86,18 @@ class GcsStorage(_TextMixin):
 
     def write_bytes(self, key: str, data: bytes) -> None:
         self.bucket.blob(self._k(key)).upload_from_string(data)
+
+    def exists(self, key: str) -> bool:
+        return self.bucket.blob(self._k(key)).exists()
+
+    def create_exclusive(self, key: str, data: bytes) -> bool:
+        from google.api_core.exceptions import PreconditionFailed
+
+        try:  # generation 0 = "only if absent": atomic across concurrent writers
+            self.bucket.blob(self._k(key)).upload_from_string(data, if_generation_match=0)
+            return True
+        except PreconditionFailed:
+            return False
 
     def list(self, prefix: str) -> list[str]:
         cut = len(self.prefix) + 1 if self.prefix else 0

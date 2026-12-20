@@ -36,8 +36,17 @@ def _calls(rng, mid, start, n_days, prefix, other):
     return out
 
 
+def land_marker(storage: Storage, delivery_set: str, system: str, files: dict, start: date, end: date) -> None:
+    """What a source does after its files land: write raw/<set>/<system>/_SUCCESS."""
+    marker = {"system": system, "data_kind": "synthetic", "period_start": start.isoformat(),
+              "period_end": end.isoformat(), "files": files}
+    storage.write_text(f"raw/{delivery_set}/{system}/_SUCCESS", yaml.safe_dump(marker, sort_keys=False))
+
+
 def generate(storage: Storage, delivery_set: str = "synthetic-2026-W48", start: date = date(2026, 11, 23),
-             days: int = 7, members_per_market: int = 400, seed: int = 7) -> str:
+             days: int = 7, members_per_market: int = 400, seed: int = 7,
+             systems: list[str] | None = None) -> str:
+    """Write one synthetic week. `systems` limits which sources signal done (to simulate late arrivals)."""
     rng = random.Random(seed)
     end = start + timedelta(days=days - 1)
     t: dict[str, list[dict]] = {f"{s}/{tb}": [] for s, tbs in SOURCES.items() for tb in tbs}
@@ -72,14 +81,13 @@ def generate(storage: Storage, delivery_set: str = "synthetic-2026-W48", start: 
             t["contact_center/calls"] += _calls(rng, mid, start, days, "K", "card_service_desk")
 
     base = f"raw/{delivery_set}"
-    files = {}
+    by_system: dict[str, dict] = {}
     for key, rows in t.items():
         src, tb = key.split("/")
         storage.write_text(f"{base}/{src}/{tb}.csv", _csv(rows, list(SOURCES[src][tb])))
-        files[f"{src}/{tb}.csv"] = {"rows": len(rows)}
-    manifest = {"delivery_set": delivery_set, "data_kind": "synthetic",
-                "period_start": start.isoformat(), "period_end": end.isoformat(), "files": files}
-    storage.write_text(f"{base}/manifest.yaml", yaml.safe_dump(manifest, sort_keys=False))
+        by_system.setdefault(src, {})[f"{tb}.csv"] = {"rows": len(rows)}
+    for src in (list(by_system) if systems is None else systems):  # each source signals "my dish is served"
+        land_marker(storage, delivery_set, src, by_system[src], start, end)
     return base
 
 

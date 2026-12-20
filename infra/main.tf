@@ -1,5 +1,6 @@
 terraform {
   required_version = ">= 1.5"
+  backend "gcs" {} # bucket passed at init: -backend-config="bucket=<project>-tfstate"
   required_providers {
     google = { source = "hashicorp/google", version = "~> 6.0" }
   }
@@ -16,7 +17,8 @@ locals {
   apis = [
     "run.googleapis.com", "artifactregistry.googleapis.com", "secretmanager.googleapis.com",
     "iamcredentials.googleapis.com", "storage.googleapis.com", "sts.googleapis.com",
-    "billingbudgets.googleapis.com",
+    "billingbudgets.googleapis.com", "eventarc.googleapis.com", "pubsub.googleapis.com",
+    "cloudscheduler.googleapis.com", "monitoring.googleapis.com", "logging.googleapis.com",
   ]
   bucket = "${var.project_id}-scorecard-${var.env}"
 }

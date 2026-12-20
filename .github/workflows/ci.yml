@@ -20,7 +20,7 @@ jobs:
         env: {DATA_ROOT: ./data, PYTHONPATH: pipeline/src}
         run: |
           python -m scorecard.synth
-          python -m scorecard.worker.runner
+          python -m scorecard.gate --run   # markers -> gate -> pipeline, as in the cloud
           test -s data/presentation/latest/report.html
 
   web:

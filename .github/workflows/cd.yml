@@ -58,6 +58,10 @@ jobs:
           envsubst < deploy/frontend.yaml > /tmp/frontend.yaml
           gcloud run jobs replace /tmp/backend.yaml --region "$REGION"
           gcloud run services replace /tmp/frontend.yaml --region "$REGION"
+          # Gate service is created by Terraform (infra/gate.tf); CD only ships its image.
+          if gcloud run services describe scorecard-gate-${ENV} --region "$REGION" >/dev/null 2>&1; then
+            gcloud run services update scorecard-gate-${ENV} --region "$REGION" --image "$IMAGE_PIPELINE" --quiet
+          fi
 
       - name: Set who may open the site
         run: |
