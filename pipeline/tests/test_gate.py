@@ -31,7 +31,7 @@ def signal(store, system):
     return on_marker(store, marker(system))
 
 
-def test_four_markers_wait_fifth_runs(store):
+def test_partial_markers_wait_last_one_runs(store):
     for s in SYSTEMS[:-1]:
         d = signal(store, s)
         assert d.action == "wait" and d.missing

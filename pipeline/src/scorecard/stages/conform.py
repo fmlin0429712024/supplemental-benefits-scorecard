@@ -1,7 +1,8 @@
-"""Stage 4: map source tables onto one conformed model; every fact gets member_token, market, period."""
+"""Stage 4: map source tables onto one conformed model.
+Every fact row has member_token, market and period (ISO week), so any KPI can be cut by week and state."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 
 def iso_week(d: str) -> str:
@@ -9,24 +10,51 @@ def iso_week(d: str) -> str:
     return f"{y}-W{w:02d}"
 
 
+def weeks(lo: str, hi: str) -> list[tuple[str, str, str]]:
+    """(period, week_start, week_end) for every Monday-start week in lo..hi."""
+    d, end, out = date.fromisoformat(lo), date.fromisoformat(hi), []
+    d -= timedelta(days=d.weekday())
+    while d <= end:
+        out.append((iso_week(d.isoformat()), d.isoformat(), (d + timedelta(days=6)).isoformat()))
+        d += timedelta(days=7)
+    return out
+
+
 def conform(manifest: dict, t: dict[str, list[dict]]) -> dict:
-    lo, hi = manifest["period_start"], manifest["period_end"]
-    period = iso_week(lo)
+    wks = weeks(manifest["period_start"], manifest["period_end"])
+    periods = {p for p, _, _ in wks}
     market_of = {r["member_token"]: r["market"] for r in t["eligibility.members"]}
     owner_of = {r["card_id"]: r["member_token"] for r in t["card_processor.card_accounts"]}
+    card_of = {r["member_token"]: r for r in t["card_processor.card_accounts"]}
 
     def tag(rows, date_field, member=lambda r: r["member_token"]):
-        return [{**r, "member_token": member(r), "market": market_of[member(r)], "period": iso_week(r[date_field])}
-                for r in rows]
+        out = [{**r, "member_token": member(r), "market": market_of[member(r)], "period": iso_week(r[date_field])}
+               for r in rows]
+        return [r for r in out if r["period"] in periods]
+
+    # Weekly state: who is eligible, and of them who holds / has activated a card by week end.
+    eligibility, cards = [], []
+    for r in t["eligibility.members"]:
+        tok, mk = r["member_token"], r["market"]
+        c = card_of.get(tok)
+        for p, lo, hi in wks:
+            if r["eligible_from"] <= hi and r["eligible_to"] >= lo:
+                eligibility.append({"member_token": tok, "market": mk, "period": p})
+                if c and c["issued_on"] and c["issued_on"] <= hi:
+                    cards.append({"member_token": tok, "market": mk, "period": p,
+                                  "activated": bool(c["activated_on"]) and c["activated_on"] <= hi})
 
     by_card = lambda r: owner_of[r["card_id"]]
+    transactions = tag(t["card_processor.transactions"], "txn_date", by_card)
+    rewards = tag(t["rewards.rewards_earned"], "earned_date")
+    spent = {(r["member_token"], r["period"]) for r in transactions}
     facts = {
-        "eligibility": [{"member_token": r["member_token"], "market": r["market"], "period": period}
-                        for r in t["eligibility.members"] if r["eligible_from"] <= hi and r["eligible_to"] >= lo],
+        "eligibility": eligibility,
+        "cards": cards,
+        "activated_cards": [r for r in cards if r["activated"]],
         "loads": tag(t["card_processor.allowance_loads"], "load_date", by_card),
-        "transactions": tag(t["card_processor.transactions"], "txn_date", by_card),
-        "rewards": tag(t["rewards.rewards_earned"], "earned_date"),
-        "calls": tag([{**r, "desk": "card_service_desk"} for r in t["card_service_desk.calls"]]
-                     + [{**r, "desk": "contact_center"} for r in t["contact_center.calls"]], "call_date"),
+        "transactions": transactions,
+        "rewards": rewards,
+        "earner_spenders": [r for r in rewards if (r["member_token"], r["period"]) in spent],
     }
-    return {"periods": [period], "markets": sorted(set(market_of.values())), "facts": facts}
+    return {"periods": [p for p, _, _ in wks], "markets": sorted(set(market_of.values())), "facts": facts}

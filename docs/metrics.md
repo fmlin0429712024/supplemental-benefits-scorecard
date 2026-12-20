@@ -70,4 +70,4 @@ All KPIs are filtered by **week** and **state** (member's enrolled market).
 - Changing a rule = PR to `metrics.yaml`; tests run on it.
 - A rate's denominator is always the previous step of the funnel.
 
-Next (v0.3 build): implement these nine in `metrics.yaml`, trim sources and UI to match.
+Implemented in `metrics.yaml` (v2). Ratio inputs that aren't KPIs (cards activated, dollars loaded, earners who spent) are `helper: true`: computed, not shown.

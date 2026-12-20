@@ -6,16 +6,16 @@
 
 ## The problem
 
-Health plans give eligible members a card loaded with allowances (groceries, OTC, utilities) and rewards for healthy activities. The data behind it sits in **five systems run by different teams and vendors** — eligibility, card processor, card service desk, rewards, contact center. Each sees part of the story; none can answer the executive question: *is the program working?*
+Health plans give eligible members a card loaded with allowances (groceries, OTC, utilities) and rewards for healthy activities. The data behind it sits in **separate systems run by different teams and vendors** — eligibility, card processor, rewards. Each sees part of the story; none can answer the executive question: *is the program working?*
 
-This project joins the five feeds into one report where **every number traces to a source field and a written rule**. Where the data cannot support a number, the scorecard shows "—" and says why.
+This project joins the feeds into one funnel — **Reach → Earn → Use**, nine KPIs, by week and state — in one report where **every number traces to a source field and a written rule**. Where the data cannot support a number, the scorecard shows "—" and says why.
 
 ```mermaid
 flowchart LR
-  subgraph Sources["5 source systems"]
-    E[Eligibility] --- C[Card processor] --- D[Card service desk] --- R[Rewards] --- K[Contact center]
+  subgraph Sources["3 source systems"]
+    E[Eligibility] --- C[Card processor] --- R[Rewards]
   end
-  Sources --> G{"Readiness gate<br/>all 5 landed?"}
+  Sources --> G{"Readiness gate<br/>all 3 landed?"}
   G --> P["Pipeline<br/>parse · tokenize · audit · map · compute"]
   P --> J[("report.json<br/>the contract")]
   J --> W["Scorecard<br/>executive + detail views"]
@@ -25,7 +25,7 @@ flowchart LR
 
 | | What it shows | Read |
 |---|---|---|
-| **Build** | Code, config and data kept apart · raw → staging → presentation · a readiness gate that runs the pipeline exactly once, only when all five sources have landed · JSON-Schema contract between pipeline and front end · tests for every promise | [build.md](docs/build.md) |
+| **Build** | Code, config and data kept apart · raw → staging → presentation · a readiness gate that runs the pipeline exactly once, only when every source has landed · JSON-Schema contract between pipeline and front end · tests for every promise | [build.md](docs/build.md) |
 | **Ship** | Shift-left testing: CI tests on every PR, live smoke test after every deploy ([testing.md](docs/testing.md)) · CD to Cloud Run with keyless (OIDC) login · GitOps: Terraform planned on the PR, applied on merge · branch protection, CODEOWNERS, issues → PRs → releases | [ship.md](docs/ship.md) |
 | **Run** | GCP platform as code · one least-privilege identity per job · event-driven trigger (Eventarc) · late-delivery alert · access as code | [run.md](docs/run.md) |
 
@@ -72,4 +72,5 @@ docs/                build.md · ship.md · run.md · testing.md · metrics.md
 |---|---|
 | v0.1 | Pipeline, contract, web, CI/CD to Cloud Run (one area — *Use* — fully computed; five laid out) |
 | v0.2 | Event-driven run: readiness gate, Eventarc trigger, deadline alert; Terraform under GitOps |
-| **Next — v0.3** | Business logic: full KPI set and source mapping for all six areas |
+| v0.3 | Business logic: one executive funnel, Reach → Earn → Use — nine KPIs, 8 weeks, by state ([metrics.md](docs/metrics.md)) |
+| **Next — v0.4** | Security: sign-in and role-based access (national vs. state) |

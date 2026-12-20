@@ -11,7 +11,7 @@ h1 { font-size:24px; margin:8px 0 16px; }
 .controls label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:4px; }
 .controls .off { opacity:.45; }
 select { padding:4px 8px; font:inherit; }
-.cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; margin:16px 0 32px; }
+.cards { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:16px 0 32px; }
 .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px; }
 .card header { display:flex; justify-content:space-between; align-items:baseline; }
 .card h2 { font-size:15px; margin:0; } .card a { font-size:12px; color:var(--acc); }
@@ -26,7 +26,7 @@ select { padding:4px 8px; font:inherit; }
 .kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin-bottom:16px; }
 .kpi { border:1px solid var(--line); border-radius:6px; padding:8px; }
 .val { font-size:20px; font-weight:600; }
-table { width:100%; border-collapse:collapse; font-size:13px; }
+table { width:100%; margin-top:12px; border-collapse:collapse; font-size:13px; }
 th, td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:right; }
 th:first-child, td:first-child { text-align:left; }
 footer { color:var(--muted); font-size:12px; margin-top:24px; }
@@ -53,7 +53,7 @@ function draw() {
   ${R.run.data_kind !== "real" ? `<div class="banner">${R.run.data_kind.toUpperCase()} DATA · not real member data · set ${esc(R.run.delivery_set)}</div>` : ""}
   <h1>${esc(R.run.program)} · Executive Scorecard</h1>
   <section class="controls">
-    <label>Market<select id="mk">${opts(R.filters.markets, S.market, x => x === "ALL" ? "National" : x)}</select></label>
+    <label>State<select id="mk">${opts(R.filters.markets, S.market, x => x === "ALL" ? "National" : x)}</select></label>
     <label>Week<select id="pd">${opts(R.filters.periods, S.period)}</select></label>
     <label class="off">Plan<select disabled><option>All</option></select></label>
     <label class="off">Group<select disabled><option>All</option></select></label>
@@ -67,6 +67,8 @@ function draw() {
       <div class="label">${esc(m.name)}</div><div class="val">${fmt(v?.value, m.unit)}</div>${st(m)}${reason(v)}</div>`; }).join("")}</div>
     <table><thead><tr><th>KPI · ${S.period}</th><th>National</th>${states.map(s => `<th>${s}</th>`).join("")}</tr></thead>
     <tbody>${ms(d).map(m => `<tr><td title="${esc(m.rule)}">${esc(m.name)}</td>${["ALL", ...states].map(s => `<td>${fmt(get(m.id, s)?.value, m.unit)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    <table><thead><tr><th>KPI · ${S.market === "ALL" ? "National" : S.market} · last ${R.filters.periods.length} weeks</th>${R.filters.periods.map(p => `<th>${p.slice(5)}</th>`).join("")}</tr></thead>
+    <tbody>${ms(d).map(m => `<tr><td title="${esc(m.rule)}">${esc(m.name)}</td>${R.filters.periods.map(p => `<td>${fmt(get(m.id, S.market, p)?.value, m.unit)}</td>`).join("")}</tr>`).join("")}</tbody></table>
   </section>`).join("")}
   <footer>Every number traces to a source field and a written rule (hover a KPI). “—” means not supported by data, with the reason shown.</footer>`;
   document.getElementById("mk").onchange = e => { S.market = e.target.value; draw(); };

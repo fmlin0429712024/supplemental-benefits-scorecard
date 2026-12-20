@@ -44,6 +44,7 @@ def build_report(storage: Storage, delivery_set: str, env: str = "local") -> dic
     for name, rows in model["facts"].items():
         storage.write_text(f"{stage}/conformed/{name}.json", json.dumps(rows))
     values = compute(policy, model)
+    shown = [m for m in policy["metrics"] if not m.get("helper")]  # helpers feed ratios; not reported
     now = datetime.now(timezone.utc)
     return {
         "contract_version": "1",
@@ -52,8 +53,8 @@ def build_report(storage: Storage, delivery_set: str, env: str = "local") -> dic
                 "generated_at": now.isoformat()},
         "filters": {"markets": [NATIONAL] + model["markets"], "periods": model["periods"]},
         "domains": policy["domains"],
-        "metrics": [{k: m[k] for k in METRIC_FIELDS if k in m} for m in policy["metrics"]],
-        "values": values,
+        "metrics": [{k: m[k] for k in METRIC_FIELDS if k in m} for m in shown],
+        "values": [v for v in values if v["metric_id"] in {m["id"] for m in shown}],
         "audits": audits,
     }
 

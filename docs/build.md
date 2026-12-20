@@ -6,11 +6,9 @@ Raw files in, governed report out. Runs on a laptop; the cloud changes nothing h
 
 | System | Knows | Can't answer alone |
 |---|---|---|
-| Eligibility | who, where, which plan | did eligible members use the card? |
+| Eligibility | who, where, since when | did eligible members use the card? |
 | Card processor | cards, loads, purchases | what share of *eligible* members spent? |
-| Card service desk | card-vendor calls | was the call resolved or bounced? |
 | Rewards | rewards for healthy activities | did rewards drive card use? |
-| Contact center | health-plan calls | is service good overall? |
 
 Join key: **member × market × week**.
 
@@ -51,9 +49,7 @@ flowchart LR
     direction TB
     r1["eligibility/"]
     r2["card_processor/"]
-    r3["card_service_desk/"]
     r4["rewards/"]
-    r5["contact_center/"]
     r6["manifest.yaml"]
   end
   subgraph staging["staging/&lt;set&gt;/"]
@@ -147,7 +143,7 @@ Worker = pipeline entrypoint: read env → pick storage → run → exit non-zer
 | Promise | Guarded by |
 |---|---|
 | valid report + HTML every run | `test_end_to_end_writes_valid_report` |
-| four markers wait, fifth runs; repeats and races run once | `test_gate.py` |
+| partial markers wait, last one runs; repeats and races run once | `test_gate.py` |
 | no raw member IDs anywhere | `test_no_raw_member_ids_in_report`, `test_staging_…` |
 | ratio = numerator ÷ denominator, else null + reason | `test_utilization_is_spent_over_issued` |
 | national = Σ markets | `test_national_equals_sum_of_markets` |

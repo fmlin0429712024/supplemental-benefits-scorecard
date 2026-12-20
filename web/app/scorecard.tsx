@@ -30,7 +30,7 @@ export default function Scorecard({ report }: { report: Report }) {
       <h1>{run.program} · Executive Scorecard</h1>
 
       <section className="controls">
-        <label>Market
+        <label>State
           <select value={market} onChange={(e) => setMarket(e.target.value)}>
             {filters.markets.map((m) => <option key={m} value={m}>{m === "ALL" ? "National" : m}</option>)}
           </select>
@@ -41,7 +41,7 @@ export default function Scorecard({ report }: { report: Report }) {
           </select>
         </label>
         <label className="off">Plan<select disabled><option>All</option></select></label>
-        <label className="off">Compare to<select disabled><option>—</option></select></label>
+        <label className="off">Group<select disabled><option>All</option></select></label>
       </section>
 
       <section className="cards">
@@ -88,6 +88,17 @@ export default function Scorecard({ report }: { report: Report }) {
                   <tr key={m.id}>
                     <td title={m.rule}>{m.name}</td>
                     {["ALL", ...states].map((s) => <td key={s}>{fmt(get(m.id, s)?.value ?? null, m.unit)}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <table>
+              <thead><tr><th>KPI · {market === "ALL" ? "National" : market} · last {filters.periods.length} weeks</th>{filters.periods.map((p) => <th key={p}>{p.slice(5)}</th>)}</tr></thead>
+              <tbody>
+                {ms.map((m) => (
+                  <tr key={m.id}>
+                    <td title={m.rule}>{m.name}</td>
+                    {filters.periods.map((p) => <td key={p}>{fmt(get(m.id, market, p)?.value ?? null, m.unit)}</td>)}
                   </tr>
                 ))}
               </tbody>
