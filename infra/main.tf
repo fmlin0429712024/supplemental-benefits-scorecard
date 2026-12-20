@@ -20,7 +20,6 @@ locals {
     "billingbudgets.googleapis.com", "eventarc.googleapis.com", "pubsub.googleapis.com",
     "cloudscheduler.googleapis.com", "monitoring.googleapis.com", "logging.googleapis.com",
   ]
-  bucket = "${var.project_id}-scorecard-${var.env}"
 }
 
 resource "google_project_service" "apis" {

@@ -75,3 +75,4 @@ docs/                build.md · ship.md · run.md · testing.md · metrics.md �
 | v0.2 | Event-driven run: readiness gate, Eventarc trigger, deadline alert; Terraform under GitOps |
 | v0.3 | Business logic: one executive funnel, Reach → Earn → Use — nine KPIs, 8 weeks, by state ([metrics.md](docs/metrics.md)) |
 | v0.4 | Security: sign-in and role-based access, national vs. state ([security.md](docs/security.md)) |
+| v0.5 | Release: dev on every merge, then the same images promoted to prod after human approval ([ship.md](docs/ship.md)) |

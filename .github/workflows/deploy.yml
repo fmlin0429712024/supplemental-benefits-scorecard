@@ -1,0 +1,115 @@
+# Deploy one environment. Called by cd.yml: dev first, then prod after approval.
+name: Deploy
+on:
+  workflow_call:
+    inputs:
+      env:   {type: string, required: true}    # dev | prod
+      sha:   {type: string, required: true}    # the commit CI tested
+      build: {type: boolean, default: false}   # only dev builds images
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}   # "prod" has required reviewers: the job waits for approval here
+    concurrency: {group: "deploy-${{ inputs.env }}", cancel-in-progress: false}
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      TARGET: ${{ inputs.env }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ inputs.sha }}"}
+
+      - name: Load deploy settings
+        run: |
+          set -a; source deploy/${TARGET}.env; set +a
+          for v in ENV REGION REPO BUCKET PIPELINE_SA WEB_SA PUBLIC; do echo "$v=${!v}" >> "$GITHUB_ENV"; done
+          TAG=$(git rev-parse --short HEAD)
+          AR=${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}
+          echo "IMAGE_PIPELINE=$AR/pipeline:$TAG" >> "$GITHUB_ENV"
+          echo "IMAGE_WEB=$AR/web:$TAG" >> "$GITHUB_ENV"
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push images (dev builds; prod reuses the exact same images)
+        if: inputs.build
+        run: |
+          gcloud auth configure-docker ${REGION}-docker.pkg.dev --quiet
+          docker build -t "$IMAGE_PIPELINE" pipeline && docker push "$IMAGE_PIPELINE"
+          docker build -t "$IMAGE_WEB" web && docker push "$IMAGE_WEB"
+
+      - name: Ensure the session-signing key has a value
+        run: |
+          # The secret is created by Terraform (infra apply may still be running on this merge): wait for it.
+          for _ in $(seq 30); do gcloud secrets versions list scorecard-session-key --limit 1 >/dev/null 2>&1 && break; sleep 10; done
+          if [ -z "$(gcloud secrets versions list scorecard-session-key --filter state=ENABLED --format 'value(name)' --limit 1)" ]; then
+            openssl rand -hex 32 | tr -d '\n' | gcloud secrets versions add scorecard-session-key --data-file=-
+            echo "Session key: first version created" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Promoting — the tested images must already exist
+        if: ${{ !inputs.build }}
+        run: |
+          gcloud artifacts docker images describe "$IMAGE_PIPELINE" >/dev/null
+          gcloud artifacts docker images describe "$IMAGE_WEB" >/dev/null
+          echo "Promoting images tested in dev: ${IMAGE_WEB##*:}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy pipeline job and web service
+        run: |
+          envsubst < deploy/backend.yaml  > /tmp/backend.yaml
+          envsubst < deploy/frontend.yaml > /tmp/frontend.yaml
+          gcloud run jobs replace /tmp/backend.yaml --region "$REGION"
+          gcloud run services replace /tmp/frontend.yaml --region "$REGION"
+          # Gate service is created by Terraform (infra/gate.tf); CD only ships its image.
+          # On a merge that also changes infra/, the Infra apply may still be running: wait for it.
+          for i in $(seq 1 20); do
+            gcloud run services describe scorecard-gate-${ENV} --region "$REGION" >/dev/null 2>&1 && break
+            sleep 15
+          done
+          if gcloud run services describe scorecard-gate-${ENV} --region "$REGION" >/dev/null 2>&1; then
+            gcloud run services update scorecard-gate-${ENV} --region "$REGION" --image "$IMAGE_PIPELINE" \
+              --command python --args=-m,scorecard.gate.server --quiet
+          fi
+
+      - name: Set who may open the site
+        run: |
+          if [ "$PUBLIC" = "true" ]; then
+            gcloud run services add-iam-policy-binding scorecard-web-${ENV} --region "$REGION" \
+              --member=allUsers --role=roles/run.invoker --quiet >/dev/null
+            echo "Access: public" >> "$GITHUB_STEP_SUMMARY"
+          else
+            gcloud run services remove-iam-policy-binding scorecard-web-${ENV} --region "$REGION" \
+              --member=allUsers --role=roles/run.invoker --quiet >/dev/null 2>&1 || true
+            echo "Access: private (IAM only)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Seed the demo delivery set (synthetic; deterministic, safe to repeat)
+        run: |
+          pip install -q -e "pipeline[gcs]"
+          DATA_ROOT="gs://${BUCKET}" python -m scorecard.synth demo
+
+      - name: Run the pipeline once and smoke-test the site
+        run: |
+          SET=demo   # the gate writes the manifest a few seconds after the seed's markers
+          for _ in $(seq 12); do gsutil -q stat gs://${BUCKET}/raw/demo/manifest.yaml && break; sleep 5; done
+          gcloud run jobs execute scorecard-pipeline-${ENV} --region "$REGION" --wait --update-env-vars DELIVERY_SET=$SET
+          gsutil -q stat gs://${BUCKET}/presentation/latest/report.json
+          # The service is private, so we check readiness instead of calling it:
+          # Cloud Run only marks a revision Ready after its startup probe (/api/health) passes.
+          READY=$(gcloud run services describe scorecard-web-${ENV} --region "$REGION" \
+            --format 'value(status.conditions[0].status)')
+          URL=$(gcloud run services describe scorecard-web-${ENV} --region "$REGION" --format 'value(status.url)')
+          test "$READY" = "True"
+          echo "Deployed: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke test the live gate (post-deploy)
+        if: env.ENV == 'dev'
+        run: |
+          scripts/smoke-test.sh "$ENV" "$REGION" "$BUCKET"

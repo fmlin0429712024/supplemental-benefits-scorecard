@@ -10,18 +10,6 @@ locals {
   deployer = google_service_account.sa["scorecard-deployer"].email
 }
 
-# Bucket access: pipeline and deployer write (deployer only seeds demo data), web reads.
-resource "google_storage_bucket_iam_member" "rw" {
-  for_each = toset([local.pipeline, local.deployer])
-  bucket   = google_storage_bucket.data.name
-  role     = "roles/storage.objectAdmin"
-  member   = "serviceAccount:${each.value}"
-}
-resource "google_storage_bucket_iam_member" "web_read" {
-  bucket = google_storage_bucket.data.name
-  role   = "roles/storage.objectViewer"
-  member = "serviceAccount:${local.web}"
-}
 
 # What CD may do in the project.
 resource "google_project_iam_member" "deployer" {
