@@ -1,0 +1,34 @@
+# Optional AI review: runs ONLY when a PR carries the label "claude-review". Off by default (costs nothing).
+# Advisory: not a required check, never blocks a merge. Remove + re-add the label to run again.
+name: AI review
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: write   # to post the review comment
+
+jobs:
+  review:
+    # Only for our label, and never for PRs from forks: strangers can't spend the key.
+    if: github.event.label.name == 'claude-review' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      MODEL: claude-haiku-5-5
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: .github/scripts}
+      - name: Fetch the diff
+        run: gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" > diff.patch
+      - name: Ask Claude
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # repository SECRET, never a variable
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: python3 .github/scripts/ai_review.py diff.patch > review.md
+      - name: Post the review as a PR comment
+        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file review.md
