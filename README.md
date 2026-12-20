@@ -1,32 +1,43 @@
 # Supplemental Benefits Scorecard
 
-**An executive scorecard for a Medicare Advantage supplemental benefits card, built end to end by one engineer: from raw vendor files to a governed report on Google Cloud.**
+**A governed executive scorecard for a Medicare Advantage supplemental benefits card — taken from proof of concept to production on Google Cloud by one engineer.**
 
-Health plans give eligible members a card loaded with allowances (groceries, OTC, utilities) and rewards for healthy activities. The data behind it sits in five separate systems run by different teams and vendors, so executives get five partial reports and no single answer to *"Is the program working?"*
+**[Live demo](https://scorecard-web-dev-51058313466.us-central1.run.app)** · synthetic data · v0.2
 
-This project turns those five feeds into one validated report where **every number traces to a source field and a written rule**, and anything the data cannot support shows "—" with the reason. All data here is synthetic.
+## The problem
+
+Health plans give eligible members a card loaded with allowances (groceries, OTC, utilities) and rewards for healthy activities. The data behind it sits in **five systems run by different teams and vendors** — eligibility, card processor, card service desk, rewards, contact center. Each sees part of the story; none can answer the executive question: *is the program working?*
+
+This project joins the five feeds into one report where **every number traces to a source field and a written rule**. Where the data cannot support a number, the scorecard shows "—" and says why.
 
 ```mermaid
 flowchart LR
   subgraph Sources["5 source systems"]
     E[Eligibility] --- C[Card processor] --- D[Card service desk] --- R[Rewards] --- K[Contact center]
   end
-  Sources --> P["Pipeline<br/>parse · tokenize · audit · map · compute"]
+  Sources --> G{"Readiness gate<br/>all 5 landed?"}
+  G --> P["Pipeline<br/>parse · tokenize · audit · map · compute"]
   P --> J[("report.json<br/>the contract")]
   J --> W["Scorecard<br/>executive + detail views"]
 ```
 
-## Build · Ship · Run
+## From POC to production: Build · Ship · Run
 
-The project is organized the way the work is: build it, ship it, run it.
-
-| | What it covers | Read |
+| | What it shows | Read |
 |---|---|---|
-| **Build** | Local development. Code, configuration and data kept apart; a five-stage pipeline; a JSON contract between pipeline and front end; tests. | [docs/build.md](docs/build.md) |
-| **Ship** | CI/CD. Every push is tested; every merge to `main` builds two containers and deploys them to Google Cloud with no stored keys. | [docs/ship.md](docs/ship.md) |
-| **Run** | Operating it in the cloud. Infrastructure as code, least-privilege identities, access control, observing a run. | [docs/run.md](docs/run.md) |
+| **Build** | Code, config and data kept apart · raw → staging → presentation · a readiness gate that runs the pipeline exactly once, only when all five sources have landed · JSON-Schema contract between pipeline and front end · tests for every promise | [build.md](docs/build.md) |
+| **Ship** | CI on every PR · CD to Cloud Run with keyless (OIDC) login · GitOps: Terraform planned on the PR, applied on merge · branch protection, CODEOWNERS, issues → PRs → releases | [ship.md](docs/ship.md) |
+| **Run** | GCP platform as code · one least-privilege identity per job · event-driven trigger (Eventarc) · late-delivery alert · access as code | [run.md](docs/run.md) |
 
-The business logic (KPI definitions, the mapping from source fields to metrics) is in [docs/metrics.md](docs/metrics.md).
+Business logic — KPI definitions and source-to-metric mapping — lives in [metrics.md](docs/metrics.md). How changes are made: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## How I work
+
+- **Domain first** — understand the operation and the decisions people make before building.
+- **Deterministic first** — code computes, rules are explicit, nothing is estimated.
+- **AI does the work, a human approves** — every change goes through review, CI and a readable plan.
+
+**Stack:** Python · Next.js/TypeScript · Terraform · GitHub Actions · GCP (Cloud Run, Cloud Storage, Eventarc, Secret Manager)
 
 ## Run it
 
@@ -50,16 +61,15 @@ web/                 Next.js: renders report.json, calculates nothing (second co
 data/                local stand-in for cloud storage: raw/ → staging/ → presentation/
 deploy/              what runs in the cloud: Cloud Run job + service, per-environment settings
 infra/               Terraform: bucket, registry, identities, keyless GitHub login
-.github/workflows/   ci.yml, cd.yml
+.github/workflows/   ci.yml · cd.yml · infra.yml (plan on PR, apply on merge)
 scripts/             one-time GCP bootstrap (the imperative twin of infra/)
 docs/                build.md · ship.md · run.md · metrics.md
 ```
 
 ## Status
 
-| | |
+| Release | Delivered |
 |---|---|
-| Build | Hello World complete: 5 source systems, 1 week, Use domain fully computed, 5 domains laid out |
-| Ship | CI and CD green; deploys to Cloud Run on every merge |
-| Run | Running in GCP; Terraform written, applied by bootstrap script |
-| Next | Business logic: the full KPI set and mapping for all six domains |
+| v0.1 | Pipeline, contract, web, CI/CD to Cloud Run (one area — *Use* — fully computed; five laid out) |
+| v0.2 | Event-driven run: readiness gate, Eventarc trigger, deadline alert; Terraform under GitOps |
+| **Next — v0.3** | Business logic: full KPI set and source mapping for all six areas |
