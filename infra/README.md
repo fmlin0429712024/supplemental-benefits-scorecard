@@ -20,6 +20,7 @@ Normally run by `.github/workflows/infra.yml`: plan on the PR, apply on merge. B
 | `iam.tf` | three service accounts and their least-privilege roles, token-salt secret |
 | `github_oidc.tf` | Workload Identity Federation for this GitHub repo only |
 | `gate.tf` | event-driven run: gate service, Eventarc trigger, deadline schedule, alert |
+| `envs.tf` + `modules/env/` | one runtime per environment (dev, prod): bucket, job shell, gate, trigger, scheduler, alert |
 | `budget.tf` | $20/month alert on gross usage (before credits) |
 
 One-time: yes, mostly. You apply it once per environment; afterwards you only re-apply when the infrastructure itself changes (a new bucket, a new role). Day-to-day deploys go through CD, not Terraform.

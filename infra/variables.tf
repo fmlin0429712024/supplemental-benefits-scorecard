@@ -8,9 +8,10 @@ variable "region" {
   type    = string
   default = "us-central1"
 }
-variable "env" {
-  type    = string
-  default = "dev"
+variable "envs" {
+  type        = set(string)
+  default     = ["dev", "prod"]
+  description = "Environments, side by side in one project (a real company would use one project each)"
 }
 variable "github_repo" {
   type        = string

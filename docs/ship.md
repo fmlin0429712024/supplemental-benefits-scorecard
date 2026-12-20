@@ -32,22 +32,35 @@ flowchart LR
 - Needs nothing but GitHub. **CI never touches the cloud.**
 - Output = green/red. Keep a file → upload it as an artifact.
 
-## CD — `.github/workflows/cd.yml`
+## CD — `.github/workflows/cd.yml` → `deploy.yml`
+
+```
+CI green ──► dev: build · deploy · smoke test ──► ⏸ approval ──► prod: deploy the SAME images
+```
+
+| Rule | Why |
+|---|---|
+| Build once, promote | prod runs the exact bytes dev tested (same SHA tag); no rebuild |
+| Machines prove, a human decides | dev is automatic; prod waits in the GitHub Environment `prod` (required reviewer) |
+| Audit trail | GitHub records who approved which release, and when |
+| Same shape, different names | `scorecard-*-dev` / `scorecard-*-prod` side by side in one project; a real company uses one project per environment |
+
+`deploy.yml` is one reusable workflow, called twice (`env: dev, build: true`, then `env: prod, build: false`).
 
 | Step | Does |
 |---|---|
-| trigger | CI green on `main` → **dev**. Manual run + approval → **prod** |
+| trigger | CI green on `main` → **dev**, then **prod** after approval |
 | login | Workload Identity Federation (below) |
-| build + push | images tagged by commit SHA → Artifact Registry |
+| build + push | dev only: images tagged by commit SHA → Artifact Registry (prod checks they exist) |
 | deploy | `deploy/backend.yaml` → Cloud Run **Job**; `deploy/frontend.yaml` → Cloud Run **Service** |
-| seed (dev only) | empty bucket → load synthetic week |
+| seed | synthetic `demo` set (8 weeks), safe to repeat |
 | run | execute the job, wait, confirm `report.json` exists |
 | check | service revision is Ready (passed `/api/health`) |
 
 - Commit SHA tag = every deploy traceable; rollback = redeploy an older tag.
 - Skipped automatically until GCP variables exist.
 
-Every deploy ends with a live smoke test — see [testing.md](testing.md).
+Every dev deploy ends with a live smoke test — see [testing.md](testing.md).
 
 ## Infra — `.github/workflows/infra.yml` (GitOps)
 

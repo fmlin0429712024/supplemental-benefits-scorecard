@@ -42,6 +42,7 @@ Cloud Storage ≠ file system. It's object storage; `raw/` etc. are key prefixes
 | `iam.tf` | 3 service accounts + roles, salt secret (value kept out of state) |
 | `github_oidc.tf` | Workload Identity pool + provider for this repo only |
 | `gate.tf` | gate service, Eventarc trigger, deadline scheduler, late-delivery email alert, 2 identities |
+| `envs.tf` + `modules/env/` | one runtime per environment (dev, prod): bucket, job shell, gate, trigger, scheduler, alert |
 | `budget.tf` | monthly alert on gross usage (optional) |
 
 ```bash
