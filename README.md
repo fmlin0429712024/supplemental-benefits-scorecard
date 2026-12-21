@@ -36,6 +36,12 @@ flowchart LR
 
 Business logic — KPI definitions and source-to-metric mapping — lives in [metrics.md](docs/metrics.md). How changes are made: [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Design patterns used
+- **Pipeline**: raw → staging → presentation, one stage feeding the next.
+- **Event-driven trigger**: a readiness gate (Eventarc) runs the pipeline exactly once, when every source has landed.
+- **Contract between back end and front end**: the pipeline produces `report.json` against a JSON Schema; the web app renders it and calculates nothing.
+- **Generator + critic**: an optional AI reviewer comments on pull requests, and a human approves every promotion to prod.
+
 ## How I work
 
 - **Domain first** — understand the operation and the decisions people make before building.
