@@ -1,5 +1,7 @@
 # Supplemental Benefits Scorecard
 
+*A personal learning project, built from scratch using fully synthetic data. It contains no employer or client data, code, or confidential information.*
+
 **A governed executive scorecard for a Medicare Advantage supplemental benefits card — taken from proof of concept to production on Google Cloud by one engineer.**
 
 **Live: [prod](https://scorecard-web-prod-51058313466.us-central1.run.app) · [dev](https://scorecard-web-dev-51058313466.us-central1.run.app)** · synthetic data · v0.5 · sign in as `david` (national) or `eric` (Texas), password `12345`
