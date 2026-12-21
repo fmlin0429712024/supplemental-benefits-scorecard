@@ -1,6 +1,6 @@
 # Supplemental Benefits Scorecard
 
-*A personal learning project, built from scratch using fully synthetic data. It contains no employer or client data, code, or confidential information.*
+*A portfolio reference implementation, informed by hands-on experience with Medicare Advantage supplemental benefits programs. Built independently from scratch with fully synthetic data. It contains no employer or client data, code, or confidential information.*
 
 **A governed executive scorecard for a Medicare Advantage supplemental benefits card — taken from proof of concept to production on Google Cloud by one engineer.**
 
