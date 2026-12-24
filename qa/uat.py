@@ -2,6 +2,7 @@
 
     python qa/uat.py --base-url http://localhost:3000 --out qa-results          # rule + judge
     python qa/uat.py --base-url http://localhost:3000 --out qa-results --no-judge
+    python qa/uat.py --base-url https://<live dev> --release    # release gate: clean data, all must pass
 
 Rule checks are deterministic code. Judge checks ask Claude (ANTHROPIC_API_KEY) one question
 about the persona's data and get back pass/fail with evidence. Every failure is written as a
@@ -116,6 +117,8 @@ def main() -> int:
     ap.add_argument("--base-url", default="http://localhost:3000")
     ap.add_argument("--out", default="qa-results")
     ap.add_argument("--no-judge", action="store_true", help="run rule checks only")
+    ap.add_argument("--release", action="store_true",
+                    help="release gate on the deployed system: clean data, every scenario must pass")
     a = ap.parse_args()
     spec = yaml.safe_load((HERE / "scenarios.yaml").read_text())
     out = Path(a.out)
@@ -131,12 +134,15 @@ def main() -> int:
             res = {"verdict": "skipped", "finding": "judge disabled", "evidence": ""}
         else:
             res = judge(persona, s["question"], table(rep))
-        results.append({**{k: s.get(k) for k in ("id", "persona", "check", "title", "expected", "fault")}, **res})
+        row = {k: s.get(k) for k in ("id", "persona", "check", "title", "expected", "fault")}
+        if a.release:  # no faults on a shared environment: everything is expected to pass
+            row.update(expected="pass", fault=None)
+        results.append({**row, **res})
         print(f'{s["id"]} {res["verdict"]:7} {s["title"]}')
 
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     (out / "results.json").write_text(json.dumps(results, indent=2))
-    md = [f"## UAT run · {stamp}", "", "| # | Persona | Check | Scenario | Result | Expected |", "|---|---|---|---|---|---|"]
+    md = [f"## {'Release UAT · ' + a.base_url if a.release else 'UAT run'} · {stamp}", "", "| # | Persona | Check | Scenario | Result | Expected |", "|---|---|---|---|---|---|"]
     for r in results:
         icon = {"pass": "✅ pass", "fail": "❌ fail", "skipped": "⏭ skipped"}.get(r["verdict"], "⚠️ error")
         md.append(f'| {r["id"]} | {spec["personas"][r["persona"]]["title"]} | {r["check"]} | {r["title"]} | {icon} | {r["expected"]} |')
@@ -155,6 +161,11 @@ def main() -> int:
     (out / "report.md").write_text("\n".join(md) + "\n")
     mismatches = [r["id"] for r in results if r["verdict"] != "skipped" and r["verdict"] != r["expected"]]
     print("matches expectation" if not mismatches else f"differs from expectation: {', '.join(mismatches)}")
+    if a.release and any(r["verdict"] != "pass" for r in results):
+        print("RELEASE UAT FAILED: prod is blocked")
+        return 1
+    if a.release:
+        print("RELEASE UAT PASSED: ready for sign-off")
     return 0
 
 

@@ -6,6 +6,8 @@ on:
       env:   {type: string, required: true}    # dev | prod
       sha:   {type: string, required: true}    # the commit CI tested
       build: {type: boolean, default: false}   # only dev builds images
+    secrets:
+      ANTHROPIC_API_KEY: {required: false}       # release UAT (dev only)
 
 permissions:
   contents: read
@@ -113,3 +115,13 @@ jobs:
         if: env.ENV == 'dev'
         run: |
           scripts/smoke-test.sh "$ENV" "$REGION" "$BUCKET"
+
+      - name: Release UAT on live dev — the evidence for prod sign-off
+        if: env.ENV == 'dev'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          URL=$(gcloud run services describe scorecard-web-${ENV} --region "$REGION" --format 'value(status.url)')
+          set +e; python qa/uat.py --base-url "$URL" --out qa-results --release; rc=$?; set -e
+          cat qa-results/report.md >> "$GITHUB_STEP_SUMMARY"
+          exit $rc   # any failure fails dev, so the prod job never starts
