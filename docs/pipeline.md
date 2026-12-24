@@ -48,7 +48,7 @@ Tests, end-to-end run, security test, image build, infrastructure plan. All must
 ## The loop, and where people stand
 
 ```
-finding (QA · Ops) ─► drafted issue ─► 👤 label `ready` ─► Claude opens PR ─► CI ─► 👤 merge ─► dev ─► QA ─► 👤 prod sign-off
+business notes · finding (QA · Ops) ─► drafted issue ─► 👤 label `ready` ─► Claude opens PR ─► CI ─► 👤 merge ─► dev ─► QA ─► 👤 prod sign-off
 ```
 
 | Gate | Human action | Machine does the rest |
@@ -67,4 +67,4 @@ Only people who can label issues (collaborators) can trigger `ready`; strangers 
 - **Least privilege** — each identity can do one job; no long-lived keys.
 - **Humans decide, machines prove.**
 
-Details: [switches](switches.md) · [AI in the loop](ai-in-the-loop.md) · [testing](testing.md) · [ship](ship.md) · [run](run.md) · [security](security.md)
+Details: [requirements](requirements.md) · [switches](switches.md) · [AI in the loop](ai-in-the-loop.md) · [testing](testing.md) · [ship](ship.md) · [run](run.md) · [security](security.md)
