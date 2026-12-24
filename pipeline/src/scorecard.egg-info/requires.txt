@@ -1,0 +1,8 @@
+pyyaml>=6
+jsonschema>=4
+
+[dev]
+pytest>=8
+
+[gcs]
+google-cloud-storage>=2

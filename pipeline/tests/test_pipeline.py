@@ -142,7 +142,7 @@ def test_contract_blocks_delivery_missing_states(store):
 def test_every_contract_promise_is_reported(store):
     r = build_report(store, "test-set")
     promises = [a for a in r["audits"] if a["check"].startswith("contract:")]
-    assert len(promises) == 3 and all(a["passed"] and a["promise"] for a in promises)
+    assert len(promises) == 5 and all(a["passed"] and a["promise"] for a in promises)
 
 
 def test_blocked_delivery_still_records_why(store):
@@ -159,3 +159,15 @@ def test_blocked_delivery_still_records_why(store):
     broken = [a for a in audits if not a["passed"]]
     assert [a["check"] for a in broken] == ["contract:card_processor:all-states"]
     assert not store.exists("presentation/test-set/report.json")
+
+
+def test_contract_blocks_partial_latest_week(tmp_path):
+    # UAT Q5: a delivery cut off mid-week must be blocked, not shown as a collapse in activity.
+    import sys
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2] / "qa"))
+    import faults
+    s = LocalStorage(tmp_path)
+    faults.inject(s, "cut-set", ["partial-week"])
+    on_marker(s, "raw/cut-set/eligibility/_SUCCESS")
+    with pytest.raises(AuditFailed, match="latest week is incomplete"):
+        build_report(s, "cut-set")

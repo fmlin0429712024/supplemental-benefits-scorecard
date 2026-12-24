@@ -1,0 +1,10 @@
+Metadata-Version: 2.4
+Name: scorecard
+Version: 0.1.0
+Requires-Python: >=3.10
+Requires-Dist: pyyaml>=6
+Requires-Dist: jsonschema>=4
+Provides-Extra: gcs
+Requires-Dist: google-cloud-storage>=2; extra == "gcs"
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"

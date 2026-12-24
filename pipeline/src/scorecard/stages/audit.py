@@ -40,7 +40,7 @@ def audit(manifest: dict, t: dict[str, list[dict]]) -> list[dict]:
     res.append(_check("window:transactions", "warning", out == 0, f"{out} rows outside {lo}..{hi}"))
     neg = sum(r["amount"] < 0 for r in t["card_processor.transactions"])
     res.append(_check("amount:non_negative", "warning", neg == 0, f"{neg} negative amounts"))
-    res += check_contracts(t)  # each source's promises, in business language
+    res += check_contracts({**t, "_period_end": hi})  # each source's promises, in business language
     failed = [r for r in res if r["level"] == "blocking" and not r["passed"]]
     if failed:
         raise AuditFailed("; ".join(f"{r['check']} ({r['detail']})" for r in failed), res)

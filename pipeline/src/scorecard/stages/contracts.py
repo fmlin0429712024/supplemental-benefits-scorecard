@@ -5,6 +5,8 @@ a check kind implemented here. Messages are written for business readers: what i
 """
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 from scorecard.sources import CONTRACTS
 
 NAMES = {"eligibility": "Eligibility", "card_processor": "Card processor", "rewards": "Rewards"}
@@ -36,7 +38,19 @@ def covers_markets(system, promise, t, contracts):
                          else f"{NAMES[system]}: all {len(expected)} states present")
 
 
-CHECKS = {f.__name__: f for f in (markets_expected, covers_markets)}
+def covers_period(system, promise, t, contracts):
+    """Activity must reach the end of the delivery window (within `slack_days`), else the last week is half-loaded."""
+    end = date.fromisoformat(t["_period_end"])
+    rows = t[f"{system}.{promise['table']}"]
+    latest = max((r[promise["date_field"]] for r in rows), default=None)
+    floor = (end - timedelta(days=promise.get("slack_days", 2))).isoformat()
+    label = promise["table"].replace("_", " ")
+    ok = latest is not None and latest >= floor
+    return ok, (f"{NAMES[system]}: {label} stop at {latest}, before the week ends on {end} (latest week is incomplete)"
+                if not ok else f"{NAMES[system]}: {label} reach the end of the period ({latest})")
+
+
+CHECKS = {f.__name__: f for f in (markets_expected, covers_markets, covers_period)}
 
 
 def check_contracts(t: dict[str, list[dict]], contracts: dict = CONTRACTS) -> list[dict]:
