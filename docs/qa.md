@@ -26,7 +26,7 @@ The scenarios are the same file. The QA owners write them; developers run them e
 
 **Sign-off** is the prod approval (GitHub Environment `prod`). The approver reads the release-UAT table in the CD run summary, then approves. GitHub records who signed and when.
 
-## The six scenarios — `qa/scenarios.yaml`
+## The scenarios — `qa/scenarios.yaml`
 
 | # | Persona | Check | Asks | Planted fault |
 |---|---|---|---|---|
@@ -36,13 +36,17 @@ The scenarios are the same file. The QA owners write them; developers run them e
 | Q4 | Texas Manager | judge | Is the Texas activation story clear? | — |
 | Q5 | National Manager | judge | Is the latest week complete, or does it look like a collapse? | `partial-week` |
 | Q6 | National Manager | judge | Any implausible one-week jump in a state? | `resent-file` |
+| Q7 | National Manager | rule | Does the data behind the report meet every source's data contract? | — ([data-contracts.md](data-contracts.md)) |
 
 - **rule**: deterministic code, same answer every time. A unit test could also do this.
 - **judge**: Claude reads the persona's own data and answers the question, with evidence. This is judgment a script can't encode: *would a manager be misled?*
 
-On the shift-left run, Q1–Q4 pass and Q5–Q6 fail: the planted faults are caught. On the release run there are no faults, so all six must pass.
+On the shift-left run, Q1–Q4 pass and Q5–Q6 fail: the planted faults are caught. On the release run there are no faults, so all must pass.
 
 ## The planted faults — `qa/faults.py`
+
+(`missing-states` belongs to data quality: see [data-contracts.md](data-contracts.md).)
+
 
 Defects live in **data**, not code (*fault injection*), so a demo can be repeated:
 

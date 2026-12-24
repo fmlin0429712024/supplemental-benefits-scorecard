@@ -24,4 +24,15 @@ def load_sources(directory: Path = SOURCES_DIR) -> dict[str, dict[str, dict[str,
     return out
 
 
+def load_contracts(directory: Path = SOURCES_DIR) -> dict[str, dict]:
+    """Per source: its plain-language promises (contract) and any expected values."""
+    out = {}
+    for f in sorted(directory.glob("*.yaml")):
+        doc = yaml.safe_load(f.read_text())
+        out[doc["system"]] = {"contract": doc.get("contract", []),
+                              "expected_markets": doc.get("expected_markets")}
+    return out
+
+
 SOURCES = load_sources()
+CONTRACTS = load_contracts()

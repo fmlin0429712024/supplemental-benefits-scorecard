@@ -106,3 +106,40 @@ def test_every_kpi_names_its_source_systems(store):
     assert m["EARN-02"]["systems"] == ["Rewards", "Eligibility"]     # ratio inherits both inputs
     assert m["USE-02"]["systems"] == ["Card processor"]               # no duplicates
     assert all(x["systems"] for x in m.values())
+
+
+def _drop_states(store, states):
+    """A card vendor delivery that silently leaves out some states."""
+    import csv, io
+    base = "raw/test-set"
+    members = list(csv.DictReader(io.StringIO(store.read_text(f"{base}/eligibility/members.csv"))))
+    gone = {r["member_id"] for r in members if r["market"] in states}
+    def rewrite(key, keep):
+        rows = list(csv.DictReader(io.StringIO(store.read_text(key))))
+        buf = io.StringIO(); w = csv.DictWriter(buf, fieldnames=list(rows[0])); w.writeheader()
+        w.writerows([r for r in rows if keep(r)]); store.write_text(key, buf.getvalue())
+        return sum(1 for r in rows if keep(r))
+    cards = {r["card_id"] for r in csv.DictReader(io.StringIO(store.read_text(f"{base}/card_processor/card_accounts.csv")))
+             if r["member_id"] in gone}
+    counts = {"card_accounts.csv": rewrite(f"{base}/card_processor/card_accounts.csv", lambda r: r["member_id"] not in gone),
+              "allowance_loads.csv": rewrite(f"{base}/card_processor/allowance_loads.csv", lambda r: r["card_id"] not in cards),
+              "transactions.csv": rewrite(f"{base}/card_processor/transactions.csv", lambda r: r["card_id"] not in cards)}
+    return counts
+
+
+def test_contract_blocks_delivery_missing_states(store):
+    # The Hello World of data quality: "we cover 5 states, why did only 3 arrive?"
+    import yaml
+    counts = _drop_states(store, {"IL", "TX"})
+    m = yaml.safe_load(store.read_text("raw/test-set/manifest.yaml"))   # keep row counts honest
+    for f, n in counts.items():
+        m["files"][f"card_processor/{f}"]["rows"] = n
+    store.write_text("raw/test-set/manifest.yaml", yaml.safe_dump(m))
+    with pytest.raises(AuditFailed, match=r"Card processor: no card accounts for IL, TX \(expected 5 states, received 3\)"):
+        build_report(store, "test-set")
+
+
+def test_every_contract_promise_is_reported(store):
+    r = build_report(store, "test-set")
+    promises = [a for a in r["audits"] if a["check"].startswith("contract:")]
+    assert len(promises) == 3 and all(a["passed"] and a["promise"] for a in promises)
