@@ -111,6 +111,11 @@ def judge(persona: dict, question: str, data: str) -> dict:
         return {"verdict": "error", "finding": "judge reply was not JSON", "evidence": text[:300]}
 
 
+def cell(text: str) -> str:
+    """Make free text safe inside a Markdown table cell."""
+    return str(text or "").replace("|", "\\|").replace("\n", " ")
+
+
 # ---------- run ----------
 def main() -> int:
     ap = argparse.ArgumentParser()
@@ -129,12 +134,12 @@ def main() -> int:
         persona, rep = spec["personas"][s["persona"]], seen[s["persona"]]["report"]
         if s["check"] == "rule":
             ok, detail = RULES[s["rule"]](rep)
-            res = {"verdict": "pass" if ok else "fail", "finding": detail, "evidence": detail}
+            res = {"verdict": "pass" if ok else "fail", "finding": detail, "evidence": ""}
         elif a.no_judge:
             res = {"verdict": "skipped", "finding": "judge disabled", "evidence": ""}
         else:
             res = judge(persona, s["question"], table(rep))
-        row = {k: s.get(k) for k in ("id", "persona", "check", "title", "expected", "fault")}
+        row = {k: s.get(k) for k in ("id", "persona", "check", "title", "given", "when", "then", "expected", "fault")}
         if a.release:  # no faults on a shared environment: everything is expected to pass
             row.update(expected="pass", fault=None)
         results.append({**row, **res})
@@ -146,10 +151,21 @@ def main() -> int:
     for r in results:
         icon = {"pass": "✅ pass", "fail": "❌ fail", "skipped": "⏭ skipped"}.get(r["verdict"], "⚠️ error")
         md.append(f'| {r["id"]} | {spec["personas"][r["persona"]]["title"]} | {r["check"]} | {r["title"]} | {icon} | {r["expected"]} |')
-    md.append("")
+    md += ["", "### Scenarios", "Expand a scenario to read it in full.", ""]
+    for r in results:
+        who = spec["personas"][r["persona"]]
+        icon = {"pass": "✅", "fail": "❌", "skipped": "⏭"}.get(r["verdict"], "⚠️")
+        md += [f'<details><summary>{icon} <b>{r["id"]} — {r["title"]}</b> · {who["title"]}</summary>', "",
+               f'**Given** {r["given"]}  ', f'**When** {r["when"]}  ', f'**Then** {r["then"]}', "",
+               "| | |", "|---|---|",
+               f'| Expected | {r["expected"]} |', f'| Result | {icon} {r["verdict"]} |',
+               f'| What was seen | {cell(r["finding"])} |', f'| Evidence | {cell(r["evidence"]) or "—"} |',
+               f'| Checked by | {"code (rule)" if r["check"] == "rule" else "Claude, as " + who["name"] + " (judgment)"} |']
+        if r.get("fault"):
+            md.append(f'| Planted fault | `{r["fault"]}` |')
+        md += ["", "</details>", ""]
     for r in results:
         if r["verdict"] == "fail":
-            md.append(f'- **{r["id"]}** — {r["finding"]}  \n  _Evidence:_ {r["evidence"]}')
             (out / "drafts" / f'{r["id"]}.md').write_text(
                 f'<!-- title: fix: {r["title"].lower()} ({r["id"]}) -->\n'
                 f'## Found by UAT\nScenario **{r["id"]} — {r["title"]}**, as the {spec["personas"][r["persona"]]["title"]}.\n\n'
