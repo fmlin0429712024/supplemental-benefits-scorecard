@@ -1,0 +1,68 @@
+# Operations · data quality, layer 3: every real delivery is checked when it arrives.
+# A simulator plays the three source systems and drops a delivery into PROD once a day.
+# The normal gate + pipeline + data contracts handle it; this workflow then turns the result into issues.
+#
+#   every day      : one delivery; on Mondays the card vendor "forgets" two states (planted)
+#   Run workflow   : choose the delivery by hand (for demos)
+name: Ops · data deliveries
+on:
+  schedule:
+    - cron: "17 14 * * *"            # daily, 08:17 Chicago
+  workflow_dispatch:
+    inputs:
+      fault:
+        description: "What the sources send"
+        type: choice
+        options: [auto, none, missing-states]
+        default: auto
+
+permissions:
+  contents: read
+  id-token: write   # keyless login to Google Cloud
+  issues: write     # open, comment on, escalate and close from-data issues
+
+concurrency: {group: ops-deliveries, cancel-in-progress: false}
+
+jobs:
+  deliver-and-check:
+    if: vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      PYTHONPATH: pipeline/src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -e "pipeline[gcs]"
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: The sources send today's delivery
+        run: |
+          set -a; source deploy/prod.env; set +a
+          F="${{ inputs.fault || 'auto' }}"
+          if [ "$F" = auto ]; then F=$([ "$(date -u +%u)" = 1 ] && echo missing-states || echo none); fi
+          SET=delivery-$(date -u +%Y%m%d-%H%M)
+          echo "SET=$SET" >> "$GITHUB_ENV"; echo "BUCKET=$BUCKET" >> "$GITHUB_ENV"
+          DATA_ROOT="gs://$BUCKET" python qa/faults.py --set "$SET" --faults "$F"
+          echo "Delivery \`$SET\` sent to prod (fault: \`$F\`)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Wait for the gate and the pipeline to judge it
+        run: |
+          for _ in $(seq 60); do gsutil -q stat "gs://$BUCKET/staging/$SET/audits.json" && break; sleep 10; done
+          gsutil cp "gs://$BUCKET/staging/$SET/audits.json" audits.json
+          if python -c "import json,sys; sys.exit(any(r['level']=='blocking' and not r['passed'] for r in json.load(open('audits.json'))))"; then
+            for _ in $(seq 30); do gsutil -q stat "gs://$BUCKET/presentation/$SET/report.json" && break; sleep 10; done
+            echo "Result: **accepted**, the live report now shows this delivery." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Result: **blocked** by a data contract, the live report keeps the last good data." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Tell the right people (open, escalate or close from-data issues)
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: python ops/data_incidents.py --audits audits.json --set "$SET" --repo "$GITHUB_REPOSITORY" >> "$GITHUB_STEP_SUMMARY"

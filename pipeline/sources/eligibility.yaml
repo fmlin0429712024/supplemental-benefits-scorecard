@@ -19,6 +19,9 @@ tables:
         description: Last eligible day (ISO date).
 
 # Data contract: plain-language promises this source makes on every delivery.
+# owner: who fixes a broken promise (GitHub user, gets the issue). business_contact: told on escalation.
+owner: fmlin0429712024
+business_contact: fmlin0429712024
 # Checked at the door (stage 3, audit); a broken promise blocks the run.
 expected_markets: [AZ, CA, FL, IL, TX]
 contract:

@@ -5,7 +5,9 @@ from scorecard.stages.contracts import check_contracts
 
 
 class AuditFailed(Exception):
-    pass
+    def __init__(self, message: str, results: list[dict]):
+        super().__init__(message)
+        self.results = results  # every check, passed or not: the evidence for whoever must fix it
 
 
 def _check(name, level, passed, detail):
@@ -41,5 +43,5 @@ def audit(manifest: dict, t: dict[str, list[dict]]) -> list[dict]:
     res += check_contracts(t)  # each source's promises, in business language
     failed = [r for r in res if r["level"] == "blocking" and not r["passed"]]
     if failed:
-        raise AuditFailed("; ".join(f"{r['check']} ({r['detail']})" for r in failed))
+        raise AuditFailed("; ".join(f"{r['check']} ({r['detail']})" for r in failed), res)
     return res
