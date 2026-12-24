@@ -29,7 +29,7 @@ def compute(policy: dict, model: dict) -> list[dict]:
                     if n is None or not d:
                         reason = "denominator is zero or inputs unavailable"
                     else:
-                        v = round(n / d, 4)
+                        v = round(n / d * m.get("scale", 1), 1 if m.get("scale") else 4)
                 else:
                     reason = m.get("reason", "not yet sourced")
                 cache[(m["id"], mk, p)] = v

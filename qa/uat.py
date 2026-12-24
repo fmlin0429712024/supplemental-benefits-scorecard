@@ -86,7 +86,22 @@ def contracts_met(rep: dict) -> tuple[bool, str]:
             else f"{len(promises)} promises kept: " + "; ".join(a["detail"] for a in promises))
 
 
-RULES = {f.__name__: f for f in (funnel_never_widens, every_kpi_explained, sees_only_own_state, contracts_met)}
+def member_service_card(rep: dict) -> tuple[bool, str]:
+    ms = {m["id"]: m for m in rep["metrics"] if m["domain"] == "service"}
+    want = {"SERVICE-01", "SERVICE-02", "SERVICE-03"}
+    if set(ms) != want:
+        return False, f"Member service KPIs found: {', '.join(sorted(ms)) or 'none'}"
+    bad = [i for i, m in ms.items() if m["status"] != "provisional" or not (m["rule"] and m["systems"])]
+    idx = {(v["metric_id"], v["market"], v["period"]): v["value"] for v in rep["values"]}
+    off = [f"{mk} {p}" for (mid, mk, p), r in idx.items() if mid == "SERVICE-02" and r is not None
+           and abs(r + (idx.get(("SERVICE-03", mk, p)) or 0) - 1) > 0.0002]
+    problems = ([f"not provisional or unexplained: {', '.join(bad)}"] if bad else []) + \
+               ([f"resolved + transferred is not 100%: {', '.join(off[:5])}"] if off else [])
+    return (not problems, "; ".join(problems) or "3 provisional KPIs, each with rule and source; resolved + transferred = 100%")
+
+
+RULES = {f.__name__: f for f in (funnel_never_widens, every_kpi_explained, sees_only_own_state, contracts_met,
+                                 member_service_card)}
 
 
 # ---------- judge checks: Claude ----------

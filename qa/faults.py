@@ -66,7 +66,21 @@ def missing_states(storage, base):
         _write(storage, f"{base}/{key}", [r for r in rows if r["card_id"] not in cards], list(rows[0]))
 
 
-FAULTS = {"partial-week": partial_week, "resent-file": resent_file, "missing-states": missing_states}
+def calls_missing_states(storage, base):
+    """The contact center's call extract has no calls for two states (IL, TX). Breaks a data contract."""
+    gone = {r["member_id"] for r in _read(storage, f"{base}/eligibility/members.csv") if r["market"] in {"IL", "TX"}}
+    rows = _read(storage, f"{base}/contact_center/calls.csv")
+    _write(storage, f"{base}/contact_center/calls.csv", [r for r in rows if r["member_id"] not in gone], list(rows[0]))
+
+
+def repeated_call_id(storage, base):
+    """The contact center's file repeats some calls (same call id twice). Breaks a data contract."""
+    rows = _read(storage, f"{base}/contact_center/calls.csv")
+    _write(storage, f"{base}/contact_center/calls.csv", rows + rows[:5], list(rows[0]))
+
+
+FAULTS = {"partial-week": partial_week, "resent-file": resent_file, "missing-states": missing_states,
+          "calls-missing-states": calls_missing_states, "repeated-call-id": repeated_call_id}
 
 
 def inject(storage, delivery_set: str, faults: list[str]) -> None:

@@ -22,7 +22,7 @@ Three cards, three KPIs each. Every rate uses the step before it as its denomina
 | History | 8 weeks | Enough to see a trend |
 | Plan · Group | Shown greyed in the UI, not in data | Signals the next dimension; costs nothing |
 
-Dropped: Care Gaps, Member Service, Integrated, and the two call-center sources.
+Dropped: Care Gaps, Integrated, and the two original call-center sources. A small **Member service** card was added back (see below) from one new source, `contact_center`.
 
 ## The nine KPIs
 
@@ -37,6 +37,18 @@ Dropped: Care Gaps, Member Service, Integrated, and the two call-center sources.
 | USE-01 | Use | Dollars spent | sum of transaction amount in the week | card_processor.transactions |
 | USE-02 | Use | Utilization rate | USE-01 ÷ dollars loaded in the week | card_processor.transactions · allowance_loads |
 | USE-03 | Use | Spender rate of earners | members who earned **and** spent ÷ EARN-01 | card_processor · rewards |
+
+## Member service card (provisional)
+
+One extra card, from the contact center's weekly call extract (`contact_center.calls`, one row per call). All three KPIs are **provisional** until the business signs off. The notes asked for counts of resolved and transferred calls; rates are shown as proposed in issue #58.
+
+| ID | KPI | Formula | Source |
+|---|---|---|---|
+| SERVICE-01 | Card calls per 1,000 cardholders | card calls in the week ÷ cards issued (REACH-02) × 1,000 | contact_center · card_processor · eligibility |
+| SERVICE-02 | First-call resolution rate | calls resolved ÷ card calls in the week | contact_center.calls |
+| SERVICE-03 | Transfer rate | calls transferred ÷ card calls in the week | contact_center.calls |
+
+A zero denominator shows no value and a reason. The 8-week history is available like every other card.
 
 All KPIs are filtered by **week** and **state** (member's enrolled market).
 "National" = all states.
