@@ -42,6 +42,7 @@ The issue is the business layer: what is wrong, and why it matters. The PR is th
 What the example shows:
 - **AI writes code that runs. Whether it is the right fix is the human's call.** The Q6 correction is the review gate doing its job.
 - **Small PRs, batched releases:** one issue = one PR; prod sign-off covers everything merged since the last release.
+- **AI may change code, not the rules it runs under.** The developer role never edits `.github/` (workflows); if a fix needs a workflow change, a human makes it. GitHub enforces this too: the workflow token can't push workflow files.
 - **Only collaborators can add labels**, so strangers can't make the agent run. The issue title reaches the shell as data, never as code.
 
 ## Cost
