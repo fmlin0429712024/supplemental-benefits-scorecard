@@ -7,7 +7,7 @@ Here Claude plays the two business users and checks the live app the way they wo
 
 ```
                  shift-left UAT                         release UAT
-PR / on demand ─► ephemeral copy + planted faults   merge ─► dev deploy ─► smoke ─► live dev, clean ─► ⏸ sign-off ─► prod
+PR / on demand ─► ephemeral copy + planted faults   merge ─► dev ─► smoke ─► qa: live dev, clean ─► ⏸ sign-off ─► prod
                   │                                                                    │
                   └─ failure → drafted issue (from-qa)                                 └─ any failure → release blocked
 ```
@@ -17,8 +17,8 @@ PR / on demand ─► ephemeral copy + planted faults   merge ─► dev deploy 
 | Runs on | a throwaway copy inside the GitHub runner | the real deployed dev on Google Cloud |
 | Data | synthetic, **with planted faults** | clean |
 | Catches | logic and data-handling problems, early and cheaply | wiring only the real system has: config, secrets, IAM, cloud services |
-| Trigger | on demand (Actions → UAT, or PR label `uat`) | every merge, inside CD, after the smoke test |
-| Outcome | drafted issues for triage | pass → the prod job waits for sign-off · fail → prod never starts |
+| Trigger | on demand (Actions → UAT, or PR label `uat`) | every merge: its own **qa** stage in CD, between dev and prod |
+| Outcome | drafted issues for triage | qa green → prod waits for sign-off · qa red → prod never starts |
 
 The scenarios are the same file. The QA owners write them; developers run them early; the release runs them again at the gate. "Passed on my side, failed on yours" can't happen, because both sides use one definition of done.
 

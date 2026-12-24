@@ -1,7 +1,7 @@
 # CD: after CI passes on main, ship to dev automatically, then promote the SAME images to prod
 # once a human approves (GitHub Environment "prod", required reviewers).
 #
-#   CI green ──► dev: build · deploy · smoke test ──► ⏸ approval ──► prod: deploy same images
+#   CI green ──► dev: build · deploy · smoke ──► qa: release UAT ──► ⏸ sign-off ──► prod: same images
 name: CD
 on:
   workflow_run:
@@ -20,9 +20,31 @@ jobs:
     if: vars.GCP_PROJECT_ID != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     uses: ./.github/workflows/deploy.yml
     with: {env: dev, build: true, sha: "${{ github.event.workflow_run.head_sha || github.sha }}"}
-    secrets: inherit   # ANTHROPIC_API_KEY for release UAT
+
+  qa:
+    # Release UAT: the business scenarios against the live dev site, clean data. All must pass.
+    needs: dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ github.event.workflow_run.head_sha || github.sha }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Run the six scenarios as David and Eric on live dev
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          URL: ${{ needs.dev.outputs.url }}
+        run: |
+          pip install -q pyyaml
+          set +e; python qa/uat.py --base-url "$URL" --out qa-results --release; rc=$?; set -e
+          cat qa-results/report.md >> "$GITHUB_STEP_SUMMARY"
+          exit $rc   # any failure stops here: prod never starts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: release-uat, path: qa-results}
 
   prod:
-    needs: dev
+    needs: qa
     uses: ./.github/workflows/deploy.yml
     with: {env: prod, build: false, sha: "${{ github.event.workflow_run.head_sha || github.sha }}"}

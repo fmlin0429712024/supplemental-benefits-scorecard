@@ -10,7 +10,8 @@ flowchart LR
   M --> INF["Infra apply<br/>Terraform"]
   M --> DEV["dev<br/>build · deploy"]
   DEV --> SM{"Smoke test<br/>live gate, end to end"}
-  SM --> AP{{"Human approval"}}
+  SM --> QA{"QA<br/>release UAT on live dev"}
+  QA --> AP{{"Sign-off"}}
   AP --> PRD["prod<br/>same images"]
 ```
 
@@ -26,6 +27,7 @@ flowchart LR
 | PR | **AI review** (optional, advisory) | issues a human reviewer might miss |
 | Merge | **Protected `main`**: PR only, checks green, up to date, conversations resolved, squash | unreviewed code, broken main, messy history |
 | Deploy | **Smoke test** on live dev | cloud wiring faults: events, identities, the gate |
+| QA | **Release UAT**: business scenarios on live dev, all must pass | releasing something the business would reject |
 | Release | **Human approval** (GitHub Environment `prod`, audited) | shipping something nobody chose to ship |
 
 ## Infrastructure — Terraform, GitOps

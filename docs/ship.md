@@ -35,7 +35,7 @@ flowchart LR
 ## CD — `.github/workflows/cd.yml` → `deploy.yml`
 
 ```
-CI green ──► dev: build · deploy · smoke test ──► ⏸ approval ──► prod: deploy the SAME images
+CI green ──► dev: build · deploy · smoke ──► qa: release UAT ──► ⏸ sign-off ──► prod: the SAME images
 ```
 
 | Rule | Why |
