@@ -74,7 +74,7 @@ deploy/              what runs in the cloud: Cloud Run job + service, per-enviro
 infra/               Terraform: bucket, registry, identities, keyless GitHub login
 .github/workflows/   ci.yml · cd.yml · infra.yml (plan on PR, apply on merge)
 scripts/             one-time GCP bootstrap (the imperative twin of infra/)
-docs/                pipeline.md · build.md · ship.md · run.md · testing.md · metrics.md · security.md
+docs/                pipeline.md · ai-in-the-loop.md · build.md · ship.md · run.md · testing.md · metrics.md · security.md
 ```
 
 ## Status
