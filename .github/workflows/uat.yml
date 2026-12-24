@@ -10,7 +10,7 @@ on:
     inputs:
       faults:
         description: "Faults to inject (comma list, or none)"
-        default: partial-week,resent-file
+        default: none
       open_issues:
         description: "Open each failure as an issue (labels from-qa, needs-triage)"
         type: boolean
@@ -31,7 +31,7 @@ jobs:
       DATA_ROOT: ${{ github.workspace }}/data
       PYTHONPATH: pipeline/src
       SESSION_SECRET: uat-only
-      FAULTS: ${{ inputs.faults || 'partial-week,resent-file' }}
+      FAULTS: ${{ inputs.faults || 'none' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

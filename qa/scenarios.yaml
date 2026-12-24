@@ -2,7 +2,7 @@
 #   check: rule  -> deterministic code in qa/uat.py (same answer every run)
 #   check: judge -> Claude reads the persona's data and answers the question (judgment)
 # given / when / then: the scenario in plain language, for business readers (BDD style).
-# expected: what this scenario should return on the standard QA run (both faults injected).
+# expected: what this scenario should return on clean data. Planted faults are proven in CI (data contracts).
 personas:
   david: {name: David, title: National Manager, scope: "National and all states"}
   eric:  {name: Eric,  title: Texas Manager,    scope: "Texas only"}
@@ -66,8 +66,7 @@ scenarios:
       Manager be misled into thinking the program collapsed, because the latest week looks
       incomplete (activity KPIs fall sharply while eligibility stays flat)? Fail only if the
       latest week looks partially loaded.
-    expected: fail
-    fault: partial-week
+    expected: pass   # was a planted-fault demo (#51); that fault is now blocked at the door by a data contract
 
   - id: Q6
     given: 'David is signed in'
@@ -80,8 +79,7 @@ scenarios:
       Look at Rewards earned (EARN-03) for every state, week by week. Is there a jump that no
       business change would explain, such as one state jumping to two or three times its usual level for a single week and
       then returning to normal? Fail only if such a one-week spike exists; name the state and week.
-    expected: fail
-    fault: resent-file
+    expected: pass   # was a planted-fault demo (#52); that fault is now blocked at the door by a data contract
 
   - id: Q7
     given: 'David, the National Manager, is signed in'

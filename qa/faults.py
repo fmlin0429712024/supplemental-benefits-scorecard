@@ -3,7 +3,7 @@
 Defects live in data, not code, so the same scenario can be injected again and again:
 before a fix it shows the failure; after a fix it shows the guard holding (regression).
 
-    DATA_ROOT=./data python qa/faults.py --set uat --faults partial-week,resent-file
+    DATA_ROOT=./data python qa/faults.py --set uat --faults missing-states
 """
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ def inject(storage, delivery_set: str, faults: list[str]) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", default="uat")
-    ap.add_argument("--faults", default="partial-week,resent-file", help="comma list, or 'none'")
+    ap.add_argument("--faults", default="none", help="comma list, or 'none'")
     a = ap.parse_args()
     chosen = [] if a.faults == "none" else [f.strip() for f in a.faults.split(",") if f.strip()]
     unknown = set(chosen) - set(FAULTS)

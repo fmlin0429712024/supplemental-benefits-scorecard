@@ -23,16 +23,23 @@ jobs:
           python -m scorecard.synth
           python -m scorecard.gate --run   # markers -> gate -> pipeline, as in the cloud
           test -s data/presentation/latest/report.html
-      - name: "Data contract blocks a bad delivery (planted fault: two states missing)"
+      - name: "Data contracts block every planted bad delivery"
         working-directory: .
-        env: {DATA_ROOT: ./data-bad, PYTHONPATH: pipeline/src}
+        env: {PYTHONPATH: pipeline/src}
         run: |
-          python qa/faults.py --set bad --faults missing-states
-          if python -m scorecard.gate --run > out.txt 2>&1; then
-            echo "::error::a delivery missing two states was NOT blocked"; cat out.txt; exit 1
-          fi
-          grep -q "no card accounts for IL, TX" out.txt || { cat out.txt; exit 1; }
-          grep -o "Card processor: no card accounts for IL, TX ([^)]*)" out.txt | head -1 | tee -a "$GITHUB_STEP_SUMMARY"
+          # fault -> the business-readable reason it must be blocked with
+          for case in "missing-states|no card accounts for IL, TX" \
+                      "partial-week|latest week is incomplete" \
+                      "resent-file|repeat earlier ones under new IDs"; do
+            fault=${case%%|*}; reason=${case#*|}
+            export DATA_ROOT=./data-$fault
+            python qa/faults.py --set bad --faults "$fault" > /dev/null
+            if python -m scorecard.gate --run > out.txt 2>&1; then
+              echo "::error::planted fault $fault was NOT blocked"; cat out.txt; exit 1
+            fi
+            grep -q "$reason" out.txt || { echo "::error::$fault blocked for the wrong reason"; cat out.txt; exit 1; }
+            echo "- \`$fault\` blocked: $(grep -o "[A-Z][a-z ]*: [^;]*$reason" out.txt | head -1)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
 
   web:
     runs-on: ubuntu-latest

@@ -41,7 +41,7 @@ The scenarios are the same file. The QA owners write them; developers run them e
 - **rule**: deterministic code, same answer every time. A unit test could also do this.
 - **judge**: Claude reads the persona's own data and answers the question, with evidence. This is judgment a script can't encode: *would a manager be misled?*
 
-On the shift-left run, Q1–Q4 pass and Q5–Q6 fail: the planted faults are caught. On the release run there are no faults, so all must pass.
+Q5 and Q6 started as planted-fault demos: they failed, became issues #51/#52, and the fixes turned both faults into **data contracts** ([ai-in-the-loop.md](ai-in-the-loop.md)). Those faults are now blocked at the door and proven in CI, so on clean data every scenario is expected to pass. Q5–Q6 stay as regression guards.
 
 ## The planted faults — `qa/faults.py`
 
