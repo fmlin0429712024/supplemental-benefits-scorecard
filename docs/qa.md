@@ -1,0 +1,64 @@
+# QA — user acceptance testing (UAT)
+
+CI proves the code works. UAT asks a different question: **is the scorecard right for the people who use it?**
+Here Claude plays the two business users and checks the live app the way they would.
+
+## Where it sits
+
+```
+CI (code is right) ──► UAT (product is right for the business) ──► release
+                         │
+                         └─ failure ──► drafted issue (from-qa) ──► human triage ──► next PR
+```
+
+## The six scenarios — `qa/scenarios.yaml`
+
+| # | Persona | Check | Asks | Planted fault |
+|---|---|---|---|---|
+| Q1 | National Manager | rule | The funnel never widens; every rate is 0–100% | — |
+| Q2 | National Manager | rule | Every KPI has a unit, formula, rule and source | — |
+| Q3 | Texas Manager | rule | Sees Texas only | — |
+| Q4 | Texas Manager | judge | Is the Texas activation story clear? | — |
+| Q5 | National Manager | judge | Is the latest week complete, or does it look like a collapse? | `partial-week` |
+| Q6 | National Manager | judge | Any implausible one-week jump in a state? | `resent-file` |
+
+- **rule**: deterministic code, same answer every time. A unit test could also do this.
+- **judge**: Claude reads the persona's own data and answers the question, with evidence. This is judgment a script can't encode: *would a manager be misled?*
+
+On the standard run, Q1–Q4 pass and Q5–Q6 fail. The planted faults are caught.
+
+## The planted faults — `qa/faults.py`
+
+Defects live in **data**, not code (*fault injection*), so a demo can be repeated:
+
+| Fault | What happened (story) | What a manager sees |
+|---|---|---|
+| `partial-week` | a source delivered the latest week only up to Wednesday | spending and earners halve in the last week, while eligibility is flat |
+| `resent-file` | the rewards vendor re-sent one Texas week twice, with new IDs | Texas rewards triple for one week, then return to normal |
+
+Neither breaks a test: the files are valid and the numbers add up. Only someone who knows the business notices, and that is why UAT exists.
+
+## How it runs — `.github/workflows/uat.yml`
+
+1. Build a synthetic 8-week delivery and inject the chosen faults.
+2. Run the real pipeline and start the real web app, inside the GitHub runner (an *ephemeral environment*: dev and prod are never touched).
+3. Sign in as David and as Eric through the normal login. Read `/api/report`, the same RBAC-cut data their page shows.
+4. Run Q1–Q6. Write the results table to the run summary and the artifact `uat-results`.
+5. Each failure becomes a drafted issue. With **open_issues** on, it is opened with labels `from-qa` + `needs-triage`.
+
+Run it from Actions → **UAT** → *Run workflow*, or add the label **`uat`** to a PR.
+Locally: `python qa/faults.py`, then `python -m scorecard.gate --run`, start `web`, then `python qa/uat.py --no-judge` (rule checks only, no API key).
+
+## Where the human decides
+
+| Point | Decision |
+|---|---|
+| Drafted issue (`needs-triage`) | real defect → keep and schedule; false alarm → close and sharpen the scenario |
+| The fix's PR | review and merge |
+| After the fix | the same fault is injected again; the scenario must now pass (regression) |
+
+## Repeating the demo after a fix
+
+A fix adds a guard (for example "latest week incomplete" shown instead of a crash). To show the story again:
+- **History:** the issue, the PR and the run that caught it stay in GitHub.
+- **Live:** inject the same fault and watch the guard hold. A feature flag can switch the guard off to show what it prevented.

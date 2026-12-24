@@ -1,0 +1,72 @@
+# UAT: the business's acceptance check, run by Claude playing two managers.
+# Runs on an ephemeral copy of the stack inside the runner (synthetic data + injected faults),
+# so the shared dev and prod sites are never touched.
+#
+#   Run:   Actions → UAT → Run workflow   (or label a PR "uat")
+#   Out:   results table in the run summary; failures as drafted issues
+name: UAT
+on:
+  workflow_dispatch:
+    inputs:
+      faults:
+        description: "Faults to inject (comma list, or none)"
+        default: partial-week,resent-file
+      open_issues:
+        description: "Open each failure as an issue (labels from-qa, needs-triage)"
+        type: boolean
+        default: false
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  uat:
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'uat' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATA_ROOT: ${{ github.workspace }}/data
+      PYTHONPATH: pipeline/src
+      SESSION_SECRET: uat-only
+      FAULTS: ${{ inputs.faults || 'partial-week,resent-file' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json}
+
+      - name: Inject faults into a synthetic delivery, run the pipeline
+        run: |
+          pip install -q -e pipeline
+          python qa/faults.py --set uat --faults "$FAULTS"
+          python -m scorecard.gate --run
+
+      - name: Start the web app
+        working-directory: web
+        run: |
+          npm ci --silent && npm run build
+          (npx next start -p 3000 > /tmp/web.log 2>&1 &) && sleep 8
+
+      - name: Run UAT scenarios as David and Eric
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python qa/uat.py --base-url http://localhost:3000 --out qa-results
+          { echo "Faults injected: \`$FAULTS\`"; echo; cat qa-results/report.md; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with: {name: uat-results, path: qa-results}
+
+      - name: Open failures as issues for triage
+        if: inputs.open_issues
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          for f in qa-results/drafts/*.md; do
+            [ -e "$f" ] || exit 0
+            title=$(sed -n 's/^<!-- title: \(.*\) -->$/\1/p' "$f")
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$f" --label from-qa --label needs-triage
+          done
