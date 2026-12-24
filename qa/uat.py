@@ -94,7 +94,7 @@ Be strict and fair: fail only with concrete evidence from the data. Reply with J
 
 
 def judge(persona: dict, question: str, data: str) -> dict:
-    body = {"model": MODEL, "max_tokens": 400,
+    body = {"model": MODEL, "max_tokens": 1500,
             "messages": [{"role": "user", "content": JUDGE.format(question=question, data=data, **persona)}]}
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=json.dumps(body).encode(), headers={
         "x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01", "content-type": "application/json"})
@@ -103,7 +103,11 @@ def judge(persona: dict, question: str, data: str) -> dict:
             text = "".join(b.get("text", "") for b in json.load(r)["content"])
     except urllib.error.HTTPError as e:  # surface the API's reason, not just the status
         raise SystemExit(f"Claude API error {e.code}: {e.read().decode()[:500]}") from None
-    return json.loads(text[text.index("{"): text.rindex("}") + 1])
+    try:
+        return json.loads(text[text.index("{"): text.rindex("}") + 1])
+    except ValueError:  # no JSON: report it as an inconclusive check, never as a pass
+        print(f"judge reply was not JSON: {text[:300]!r}", file=sys.stderr)
+        return {"verdict": "error", "finding": "judge reply was not JSON", "evidence": text[:300]}
 
 
 # ---------- run ----------
@@ -134,7 +138,7 @@ def main() -> int:
     (out / "results.json").write_text(json.dumps(results, indent=2))
     md = [f"## UAT run · {stamp}", "", "| # | Persona | Check | Scenario | Result | Expected |", "|---|---|---|---|---|---|"]
     for r in results:
-        icon = {"pass": "✅ pass", "fail": "❌ fail", "skipped": "⏭ skipped"}[r["verdict"]]
+        icon = {"pass": "✅ pass", "fail": "❌ fail", "skipped": "⏭ skipped"}.get(r["verdict"], "⚠️ error")
         md.append(f'| {r["id"]} | {spec["personas"][r["persona"]]["title"]} | {r["check"]} | {r["title"]} | {icon} | {r["expected"]} |')
     md.append("")
     for r in results:
