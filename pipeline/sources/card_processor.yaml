@@ -57,3 +57,8 @@ contract:
     promise: Card accounts are sent for members in every state.
     check: covers_markets
     table: card_accounts
+  - id: full-latest-week
+    promise: Purchases run to the end of the latest week, not part-way through it.
+    check: covers_period
+    table: transactions
+    date_field: txn_date
