@@ -6,6 +6,32 @@
 
 **Live:** [prod](https://scorecard-web-prod-51058313466.us-central1.run.app) · [dev](https://scorecard-web-dev-51058313466.us-central1.run.app) · sign in as `david` (national) or `eric` (Texas), password `12345`
 
+## The use case: an executive scorecard
+
+To run the whole loop on something real, the project uses a classic **enterprise data-integration** case.
+
+A health plan gives Medicare Advantage members a card loaded with allowances (groceries, OTC, utilities) and rewards for healthy activities. The data sits in **separate systems run by different teams and vendors**: eligibility, card processor, rewards, and now a contact center. Each sees part of the story; none can answer the executive question: *is the program working?*
+
+The pipeline joins the feeds into one funnel, **Reach → Earn → Use**, by week and state, plus a Member service card.
+
+```mermaid
+flowchart LR
+  subgraph Sources["Vendor feeds"]
+    E[Eligibility] --- C[Card processor] --- R[Rewards] --- CC[Contact center]
+  end
+  Sources --> G{"Readiness gate<br/>all landed?"}
+  G --> K{"Data contracts<br/>promises kept?"}
+  K --> P["Pipeline<br/>parse · tokenize · map · compute"]
+  P --> J[("report.json<br/>the contract")]
+  J --> W["Scorecard<br/>role-based views"]
+```
+
+- **Every number traces** to a source field and a written rule. Where the data can't support a number, the scorecard shows "—" and says why.
+- **Confirmed vs provisional:** a KPI the business has signed off is *confirmed*; one drafted from notes shows as *provisional* until it is.
+- **Role-based access**, filtered on the server: David sees the nation, Eric only Texas.
+
+Definitions: [metrics.md](docs/metrics.md) · access: [security.md](docs/security.md).
+
 ## The loop
 
 ```mermaid
@@ -23,31 +49,43 @@ flowchart LR
 | Stage | What happens | Human gate | Read |
 |---|---|---|---|
 | **Requirements** | Workshop notes → drafted issue with KPIs, data contract and done-when | Triage, add `ready` | [requirements.md](docs/requirements.md) |
-| **Build** | Issue → branch → PR; CI runs tests and blocks every planted bad delivery | Review, merge | [build.md](docs/build.md) · [testing.md](docs/testing.md) |
-| **QA** | Same Given/When/Then scenarios run twice: shift-left on the PR, release QA on live dev | — (must all pass) | [qa.md](docs/qa.md) |
+| **Build** | Issue → branch → PR; CI runs tests and the data contracts | Review, merge | [build.md](docs/build.md) · [testing.md](docs/testing.md) |
+| **QA** | Behaviour scenarios + data guardrails (below) | — (must all pass) | [qa.md](docs/qa.md) |
 | **Release** | Same image promoted dev → prod; newer runs replace older ones (small PRs, batched releases) | Prod sign-off | [ship.md](docs/ship.md) |
-| **Operate** | Simulated daily vendor delivery; broken data contract opens an issue, escalates, auto-closes | Owner fixes | [data-contracts.md](docs/data-contracts.md) · [run.md](docs/run.md) |
+| **Operate** | Simulated daily vendor delivery checked against the contracts | Feed owner fixes | [run.md](docs/run.md) |
 
 Full walk-through: [pipeline.md](docs/pipeline.md). Every manual trigger and its cost: [switches.md](docs/switches.md).
 
-## AI-driven SDLC
+## Two kinds of quality
+
+**1 · Behaviour QA: is the code right?**
+- Business-readable **Given / When / Then** scenarios (Q1–Q7) in one file.
+- Run twice: **shift-left** on every PR (throwaway stack, planted faults), then **release QA** on live dev (clean data, all must pass).
+- The sign-off page is the CD run summary, one expandable row per scenario.
+- A failure opens a `from-qa` issue → a **code fix**.
+
+**2 · Data guardrails: is the data right?**
+- Each vendor feed carries a **data contract**: written promises (every expected state, a full week, no resent files) and a named owner.
+- Checked in three places:
+  - **CI** proves each planted bad delivery is blocked, for the right reason;
+  - **release QA** (Q7) confirms live data keeps every promise;
+  - **Ops** checks every daily delivery in prod.
+- A broken promise opens a `from-data` issue for the **feed owner**, escalates if it repeats, and closes itself when a good delivery lands. The scorecard never shows the bad numbers.
+
+Read: [qa.md](docs/qa.md) · [data-contracts.md](docs/data-contracts.md).
+
+## AI-driven SDLC use cases
 
 AI is a layer on top of an ordinary GitHub flow. Remove it and the same issues, PRs and gates still work by hand.
 
-| Use | Trigger | What AI does | Limit |
+| Use case | Trigger | What AI does | Limit |
 |---|---|---|---|
-| Intake | button | Business notes → drafted issue | Labelled `needs-triage` |
-| Developer | `ready` label | Issue → code → PR, CI started | Never edits workflows; human merges |
-| Reviewer | `claude-review` label | Comments on a PR | Comment only |
-| QA judge | every release | Judges scenarios rules can't check | A bad reply fails, never passes |
+| **Intake** | button | Business notes → drafted issue | Labelled `needs-triage` |
+| **Developer** | `ready` label | Issue → code → PR, CI started | Never edits workflows; human merges |
+| **Reviewer** | `claude-review` label | Comments on a PR | Comment only |
+| **QA judge** | every release | Judges the scenarios that fixed rules can't check | A bad reply fails, never passes |
 
 Worked example and guardrails: [ai-in-the-loop.md](docs/ai-in-the-loop.md).
-
-## The case: an executive scorecard
-
-A Medicare Advantage supplemental-benefits card (groceries, OTC, rewards) whose data sits in separate vendor systems. The pipeline joins them into one funnel, **Reach → Earn → Use**, by week and state. Every number traces to a source field and a written rule; where the data can't support a number, the scorecard shows "—" and says why. Role-based access: David sees the nation, Eric only Texas.
-
-Definitions: [metrics.md](docs/metrics.md) · access: [security.md](docs/security.md).
 
 **Stack:** Python · Next.js/TypeScript · Terraform · GitHub Actions · Anthropic API · GCP (Cloud Run, Cloud Storage, Eventarc, Secret Manager)
 
