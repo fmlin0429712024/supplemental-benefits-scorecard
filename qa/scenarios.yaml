@@ -1,0 +1,65 @@
+# UAT scenarios: the business's acceptance checks, written as data.
+#   check: rule  -> deterministic code in qa/uat.py (same answer every run)
+#   check: judge -> Claude reads the persona's data and answers the question (judgment)
+# expected: what this scenario should return on the standard QA run (both faults injected).
+personas:
+  david: {name: David, title: National Manager, scope: "National and all states"}
+  eric:  {name: Eric,  title: Texas Manager,    scope: "Texas only"}
+
+scenarios:
+  - id: Q1
+    persona: david
+    check: rule
+    rule: funnel_never_widens
+    title: The funnel never widens
+    question: For every state and week, eligible ≥ cards issued, and every rate is between 0% and 100%.
+    expected: pass
+
+  - id: Q2
+    persona: david
+    check: rule
+    rule: every_kpi_explained
+    title: Every KPI explains itself
+    question: Every KPI shown has a unit, a formula, a written rule and its source system(s).
+    expected: pass
+
+  - id: Q3
+    persona: eric
+    check: rule
+    rule: sees_only_own_state
+    title: A state manager sees only their state
+    question: Eric's data contains Texas only. No National figures, no other states.
+    expected: pass
+
+  - id: Q4
+    persona: eric
+    check: judge
+    title: The Texas activation story is clear
+    question: >
+      Using the Reach card for Texas over the 8 weeks, can you state in one or two sentences
+      how card activation is trending? Pass if the activation numbers tell a consistent story
+      that a manager can explain. Judge only activation (Reach), nothing else.
+    expected: pass
+
+  - id: Q5
+    persona: david
+    check: judge
+    title: The latest week is complete
+    question: >
+      Look at the most recent week against the 7 weeks before it, nationally. Would a National
+      Manager be misled into thinking the program collapsed, because the latest week looks
+      incomplete (activity KPIs fall sharply while eligibility stays flat)? Fail only if the
+      latest week looks partially loaded.
+    expected: fail
+    fault: partial-week
+
+  - id: Q6
+    persona: david
+    check: judge
+    title: No implausible jumps by state
+    question: >
+      Look at Rewards earned (EARN-03) for every state, week by week. Is there a jump that no
+      business change would explain, such as one state jumping to two or three times its usual level for a single week and
+      then returning to normal? Fail only if such a one-week spike exists; name the state and week.
+    expected: fail
+    fault: resent-file
