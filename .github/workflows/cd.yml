@@ -20,6 +20,7 @@ jobs:
     if: vars.GCP_PROJECT_ID != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     uses: ./.github/workflows/deploy.yml
     with: {env: dev, build: true, sha: "${{ github.event.workflow_run.head_sha || github.sha }}"}
+    secrets: inherit   # ANTHROPIC_API_KEY for release UAT
 
   prod:
     needs: dev

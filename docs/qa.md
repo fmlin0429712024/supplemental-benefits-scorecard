@@ -3,13 +3,26 @@
 CI proves the code works. UAT asks a different question: **is the scorecard right for the people who use it?**
 Here Claude plays the two business users and checks the live app the way they would.
 
-## Where it sits
+## Two layers, one set of scenarios
 
 ```
-CI (code is right) ──► UAT (product is right for the business) ──► release
-                         │
-                         └─ failure ──► drafted issue (from-qa) ──► human triage ──► next PR
+                 shift-left UAT                         release UAT
+PR / on demand ─► ephemeral copy + planted faults   merge ─► dev deploy ─► smoke ─► live dev, clean ─► ⏸ sign-off ─► prod
+                  │                                                                    │
+                  └─ failure → drafted issue (from-qa)                                 └─ any failure → release blocked
 ```
+
+| | Shift-left UAT | Release UAT |
+|---|---|---|
+| Runs on | a throwaway copy inside the GitHub runner | the real deployed dev on Google Cloud |
+| Data | synthetic, **with planted faults** | clean |
+| Catches | logic and data-handling problems, early and cheaply | wiring only the real system has: config, secrets, IAM, cloud services |
+| Trigger | on demand (Actions → UAT, or PR label `uat`) | every merge, inside CD, after the smoke test |
+| Outcome | drafted issues for triage | pass → the prod job waits for sign-off · fail → prod never starts |
+
+The scenarios are the same file. The QA owners write them; developers run them early; the release runs them again at the gate. "Passed on my side, failed on yours" can't happen, because both sides use one definition of done.
+
+**Sign-off** is the prod approval (GitHub Environment `prod`). The approver reads the release-UAT table in the CD run summary, then approves. GitHub records who signed and when.
 
 ## The six scenarios — `qa/scenarios.yaml`
 
@@ -25,7 +38,7 @@ CI (code is right) ──► UAT (product is right for the business) ──► r
 - **rule**: deterministic code, same answer every time. A unit test could also do this.
 - **judge**: Claude reads the persona's own data and answers the question, with evidence. This is judgment a script can't encode: *would a manager be misled?*
 
-On the standard run, Q1–Q4 pass and Q5–Q6 fail. The planted faults are caught.
+On the shift-left run, Q1–Q4 pass and Q5–Q6 fail: the planted faults are caught. On the release run there are no faults, so all six must pass.
 
 ## The planted faults — `qa/faults.py`
 
