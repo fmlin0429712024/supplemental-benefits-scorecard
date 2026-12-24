@@ -13,6 +13,7 @@ from scorecard.worker.storage import Storage
 
 MARKETS = ["AZ", "CA", "FL", "IL", "TX"]
 CATEGORIES = ["OTC", "Groceries", "Utilities", "Dental", "Vision", "Transportation"]
+CALL_REASONS = ["balance", "declined", "not_received", "activation", "other"]
 ACTIVITIES = ["Annual wellness visit", "Flu shot", "Diabetic eye exam", "Mammogram"]
 WEEKLY_LOAD = 25  # dollars loaded per activated card per week
 
@@ -38,6 +39,7 @@ def generate(storage: Storage, delivery_set: str = "synthetic-2026-W48", end: da
     """Write one delivery covering the last `weeks` weeks to `end` (a Sunday).
     `systems` limits which sources signal done (to simulate late arrivals)."""
     rng = random.Random(seed)
+    calls_rng = random.Random(seed + 1)  # separate stream: adding calls leaves every other synthetic number unchanged
     start = end - timedelta(days=7 * weeks - 1)
     days = (end - start).days + 1
     t: dict[str, list[dict]] = {f"{s}/{tb}": [] for s, tbs in SOURCES.items() for tb in tbs}
@@ -45,6 +47,8 @@ def generate(storage: Storage, delivery_set: str = "synthetic-2026-W48", end: da
         # Each market leaks at a different funnel step, so the story differs by state.
         activate_p, earn_p, spend_p = {"AZ": (.75, .10, .55), "CA": (.85, .14, .70), "FL": (.80, .12, .75),
                                        "IL": (.65, .08, .50), "TX": (.78, .11, .60)}[m]
+        call_p = .12 if m == "IL" else .05                                   # Illinois struggles most
+        reason_w = [2, 2, 2, 6, 1] if m == "IL" else [3, 3, 2, 2, 2]         # ...mostly "how do I activate"
         for i in range(members_per_market):
             mid, cid = f"M{m}{i:05d}", f"C{m}{i:05d}"
             frm = start - timedelta(days=rng.randint(-days // 2, 300))      # some join during the window
@@ -74,6 +78,16 @@ def generate(storage: Storage, delivery_set: str = "synthetic-2026-W48", end: da
                         "reward_id": f"R{rng.randrange(10**9):09d}", "member_id": mid,
                         "earned_date": (wk + timedelta(days=rng.randrange(7))).isoformat(),
                         "activity": rng.choice(ACTIVITIES), "amount": rng.choice([25, 50])})
+
+            for w in range(weeks):  # contact center: some eligible members call about the card each week
+                wk = start + timedelta(days=7 * w)
+                if wk > to or wk + timedelta(days=6) < frm or calls_rng.random() >= call_p:
+                    continue
+                reason = calls_rng.choices(CALL_REASONS, weights=reason_w)[0]
+                t["contact_center/calls"].append({
+                    "call_id": f"K{len(t['contact_center/calls']):07d}", "member_id": mid,
+                    "call_date": (wk + timedelta(days=calls_rng.randrange(7))).isoformat(), "reason": reason,
+                    "outcome": "transferred" if calls_rng.random() < (.35 if reason == "declined" else .15) else "resolved"})
 
     base = f"raw/{delivery_set}"
     by_system: dict[str, dict] = {}

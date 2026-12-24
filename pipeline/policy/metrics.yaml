@@ -9,6 +9,7 @@ domains:
   - {id: reach, name: Reach, question: "Are eligible members getting and activating their cards?"}
   - {id: earn,  name: Earn,  question: "Are members earning rewards for healthy activities?"}
   - {id: use,   name: Use,   question: "Are members spending the dollars on their card?"}
+  - {id: service, name: Member service, question: "Are members getting their card questions solved on the first call?"}
 
 metrics:
   # ---- Reach ----
@@ -50,3 +51,22 @@ metrics:
   - {id: USE-03, domain: use, name: Spender rate of earners, unit: ratio, op: ratio,
      numerator: use_earner_spenders, denominator: EARN-01, status: provisional,
      rule: "Earners who also spent in the week / unique earners."}
+  # ---- Member service (all provisional until the business signs off on the rules) ----
+  - {id: service_calls, domain: service, name: Card calls, unit: count, op: count_distinct,
+     source: calls.call_id, status: provisional, helper: true,
+     rule: "Distinct card calls in the week."}
+  - {id: service_resolved, domain: service, name: Resolved calls, unit: count, op: count_distinct,
+     source: resolved_calls.call_id, status: provisional, helper: true,
+     rule: "Distinct card calls in the week with outcome resolved."}
+  - {id: service_transferred, domain: service, name: Transferred calls, unit: count, op: count_distinct,
+     source: transferred_calls.call_id, status: provisional, helper: true,
+     rule: "Distinct card calls in the week with outcome transferred."}
+  - {id: SERVICE-01, domain: service, name: Card calls per 1,000 cardholders, unit: count, op: ratio, scale: 1000,
+     numerator: service_calls, denominator: REACH-02, status: provisional, headline: true,
+     rule: "Card calls in the week / cards issued (REACH-02), x 1,000."}
+  - {id: SERVICE-02, domain: service, name: First-call resolution rate, unit: ratio, op: ratio,
+     numerator: service_resolved, denominator: service_calls, status: provisional,
+     rule: "Calls with outcome resolved / card calls in the week."}
+  - {id: SERVICE-03, domain: service, name: Transfer rate, unit: ratio, op: ratio,
+     numerator: service_transferred, denominator: service_calls, status: provisional,
+     rule: "Calls with outcome transferred / card calls in the week."}

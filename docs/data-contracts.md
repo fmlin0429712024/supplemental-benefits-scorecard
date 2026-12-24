@@ -16,6 +16,10 @@ Each source's contract lives with its schema in `pipeline/sources/<system>.yaml`
 | Rewards | each reward is sent once (no re-sent file under new IDs) | run blocked |
 | Card processor | purchases run to the end of the latest week | run blocked |
 | Rewards | rewards run to the end of the latest week | run blocked |
+| Contact center | calls are sent for members in every state | run blocked |
+| Contact center | each call is sent once (a call id never appears twice) | run blocked |
+| Contact center | calls run to the end of the latest week | run blocked |
+| Contact center | every call has an agreed reason and an outcome of resolved or transferred | run blocked |
 
 A broken promise blocks the run with a message a business reader understands:
 
@@ -44,7 +48,7 @@ Add a line to the source's `contract:` list (promise text + check kind). New che
 
 ## Layer 3 · Operations — the loop nobody has to run
 
-`.github/workflows/ops.yml` simulates the three source systems: once a day it drops a delivery into **prod**.
+`.github/workflows/ops.yml` simulates the four source systems: once a day it drops a delivery into **prod**.
 On Mondays the card vendor "forgets" two states (a planted fault). You can also send one by hand: Actions → *Ops · data deliveries* → *Run workflow*.
 
 ```

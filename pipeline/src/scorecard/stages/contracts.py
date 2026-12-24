@@ -9,7 +9,8 @@ from datetime import date, timedelta
 
 from scorecard.sources import CONTRACTS
 
-NAMES = {"eligibility": "Eligibility", "card_processor": "Card processor", "rewards": "Rewards"}
+NAMES = {"eligibility": "Eligibility", "card_processor": "Card processor", "rewards": "Rewards",
+         "contact_center": "Contact center"}
 
 
 def _expected(contracts) -> list[str]:
@@ -64,7 +65,30 @@ def no_resends(system, promise, t, contracts):
                          if repeats else f"{NAMES[system]}: no repeated {label}")
 
 
-CHECKS = {f.__name__: f for f in (markets_expected, covers_markets, covers_period, no_resends)}
+def unique_ids(system, promise, t, contracts):
+    """An id must never appear twice, even if the whole row is identical (a re-sent file)."""
+    ids = [r[promise["key"]] for r in t[f"{system}.{promise['table']}"]]
+    repeats = len(ids) - len(set(ids))
+    label = promise["table"].replace("_", " ")
+    return not repeats, (f"{NAMES[system]}: {repeats} {label} sent more than once ({promise['key']} repeated)"
+                         if repeats else f"{NAMES[system]}: every {promise['key']} appears once")
+
+
+def allowed_values(system, promise, t, contracts):
+    """Every row's field must be one of the agreed values."""
+    rows = t[f"{system}.{promise['table']}"]
+    bad = []
+    for field, allowed in promise["fields"].items():
+        found = sorted({r[field] for r in rows} - set(allowed))
+        if found:
+            bad.append(f"{field} {', '.join(repr(f) for f in found)} (agreed: {', '.join(allowed)})")
+    label = promise["table"].replace("_", " ")
+    return not bad, (f"{NAMES[system]}: {label} with values not agreed: {'; '.join(bad)}" if bad
+                     else f"{NAMES[system]}: all {label} use the agreed values")
+
+
+CHECKS = {f.__name__: f for f in (markets_expected, covers_markets, covers_period, no_resends,
+                                  unique_ids, allowed_values)}
 
 
 def check_contracts(t: dict[str, list[dict]], contracts: dict = CONTRACTS) -> list[dict]:

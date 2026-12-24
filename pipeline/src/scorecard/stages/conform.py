@@ -14,6 +14,9 @@ FACT_SYSTEMS = {
     "transactions": ["Card processor"],
     "rewards": ["Rewards"],
     "earner_spenders": ["Rewards", "Card processor"],
+    "calls": ["Contact center"],
+    "resolved_calls": ["Contact center"],
+    "transferred_calls": ["Contact center"],
 }
 
 
@@ -59,6 +62,7 @@ def conform(manifest: dict, t: dict[str, list[dict]]) -> dict:
     by_card = lambda r: owner_of[r["card_id"]]
     transactions = tag(t["card_processor.transactions"], "txn_date", by_card)
     rewards = tag(t["rewards.rewards_earned"], "earned_date")
+    calls = tag(t["contact_center.calls"], "call_date")
     spent = {(r["member_token"], r["period"]) for r in transactions}
     facts = {
         "eligibility": eligibility,
@@ -68,5 +72,8 @@ def conform(manifest: dict, t: dict[str, list[dict]]) -> dict:
         "transactions": transactions,
         "rewards": rewards,
         "earner_spenders": [r for r in rewards if (r["member_token"], r["period"]) in spent],
+        "calls": calls,
+        "resolved_calls": [r for r in calls if r["outcome"] == "resolved"],
+        "transferred_calls": [r for r in calls if r["outcome"] == "transferred"],
     }
     return {"periods": [p for p, _, _ in wks], "markets": sorted(set(market_of.values())), "facts": facts}

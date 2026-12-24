@@ -37,6 +37,7 @@ The scenarios are the same file. The QA owners write them; developers run them e
 | Q5 | National Manager | judge | Is the latest week complete, or does it look like a collapse? | `partial-week` |
 | Q6 | National Manager | judge | Any implausible one-week jump in a state? | `resent-file` |
 | Q7 | National Manager | rule | Does the data behind the report meet every source's data contract? | — ([data-contracts.md](data-contracts.md)) |
+| Q8 | National Manager | rule | Is the Member service card complete, provisional and consistent? | — |
 
 - **rule**: deterministic code, same answer every time. A unit test could also do this.
 - **judge**: Claude reads the persona's own data and answers the question, with evidence. This is judgment a script can't encode: *would a manager be misled?*
@@ -55,14 +56,16 @@ Defects live in **data**, not code (*fault injection*), so a demo can be repeate
 | `partial-week` | a source delivered the latest week only up to Wednesday | spending and earners halve in the last week, while eligibility is flat |
 | `resent-file` | the rewards vendor re-sent one Texas week twice, with new IDs | Texas rewards triple for one week, then return to normal |
 
-Neither breaks a test: the files are valid and the numbers add up. Only someone who knows the business notices, and that is why UAT exists.
+Two more plant bad contact center deliveries and are blocked by data contracts: `calls-missing-states` (no calls for IL, TX) and `repeated-call-id` (the same call sent twice).
+
+Neither of the first two breaks a test: the files are valid and the numbers add up. Only someone who knows the business notices, and that is why UAT exists.
 
 ## How it runs — `.github/workflows/uat.yml`
 
 1. Build a synthetic 8-week delivery and inject the chosen faults.
 2. Run the real pipeline and start the real web app, inside the GitHub runner (an *ephemeral environment*: dev and prod are never touched).
 3. Sign in as David and as Eric through the normal login. Read `/api/report`, the same RBAC-cut data their page shows.
-4. Run Q1–Q6. Write the results table to the run summary and the artifact `uat-results`.
+4. Run Q1–Q8. Write the results table to the run summary and the artifact `uat-results`.
 5. Each failure becomes a drafted issue. With **open_issues** on, it is opened with labels `from-qa` + `needs-triage`.
 
 Run it from Actions → **UAT** → *Run workflow*, or add the label **`uat`** to a PR.

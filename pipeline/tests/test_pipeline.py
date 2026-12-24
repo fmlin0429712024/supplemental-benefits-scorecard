@@ -44,10 +44,11 @@ def test_no_raw_member_ids_in_report(store):
     assert '"member_id"' not in body and "MAZ0" not in body
 
 
-def test_report_shows_three_cards_nine_kpis_eight_weeks(store):
+def test_report_shows_four_cards_twelve_kpis_eight_weeks(store):
     r = build_report(store, "test-set")
-    assert [d["id"] for d in r["domains"]] == ["reach", "earn", "use"]
-    assert len(r["metrics"]) == 9 and all(not m.get("helper") for m in r["metrics"])
+    assert [d["id"] for d in r["domains"]] == ["reach", "earn", "use", "service"]
+    assert len(r["metrics"]) == 12 and all(not m.get("helper") for m in r["metrics"])
+    assert len([m for m in r["metrics"] if m["domain"] != "service"]) == 9   # the original nine are unchanged
     assert len(r["filters"]["periods"]) == 8
     assert all(v["value"] is not None for v in r["values"] if v["market"] == "ALL")
 
@@ -142,7 +143,7 @@ def test_contract_blocks_delivery_missing_states(store):
 def test_every_contract_promise_is_reported(store):
     r = build_report(store, "test-set")
     promises = [a for a in r["audits"] if a["check"].startswith("contract:")]
-    assert len(promises) == 6 and all(a["passed"] and a["promise"] for a in promises)
+    assert len(promises) == 10 and all(a["passed"] and a["promise"] for a in promises)
 
 
 def test_blocked_delivery_still_records_why(store):
@@ -185,4 +186,72 @@ def test_contract_blocks_rewards_resent_under_new_ids(store):
     m["files"]["rewards/rewards_earned.csv"]["rows"] = len(rows) + 5
     store.write_text("raw/test-set/manifest.yaml", yaml.safe_dump(m))
     with pytest.raises(AuditFailed, match=r"Rewards: 5 rewards earned repeat earlier ones under new IDs"):
+        build_report(store, "test-set")
+
+
+def test_member_service_card_is_provisional_and_explained(store):
+    r = build_report(store, "test-set")
+    ms = {m["id"]: m for m in r["metrics"] if m["domain"] == "service"}
+    assert set(ms) == {"SERVICE-01", "SERVICE-02", "SERVICE-03"}
+    assert all(m["status"] == "provisional" and m["rule"] and "Contact center" in m["systems"] for m in ms.values())
+    assert ms["SERVICE-01"]["systems"] == ["Contact center", "Card processor", "Eligibility"]
+    for a, b in zip(_v(r, "SERVICE-02"), _v(r, "SERVICE-03")):
+        assert a["value"] + b["value"] == pytest.approx(1, abs=0.0002)
+
+
+def test_member_service_illinois_example():
+    # UAT scenario: IL has 2,000 cards and 50 calls (40 resolved, 10 transferred) -> 25 per 1,000, 80%, 20%.
+    from scorecard.stages.compute import compute
+    import yaml
+    from scorecard.pipeline import POLICY
+    row = lambda i, **k: {"period": "2026-W48", "market": "IL", "member_token": f"t{i}", **k}
+    calls = [row(i, call_id=f"K{i}", outcome="resolved" if i < 40 else "transferred") for i in range(50)]
+    facts = {k: [] for k in ("eligibility", "cards", "activated_cards", "loads", "transactions", "rewards", "earner_spenders")}
+    facts.update(cards=[row(i) for i in range(2000)], calls=calls,
+                 resolved_calls=calls[:40], transferred_calls=calls[40:])
+    values = compute(yaml.safe_load(POLICY.read_text()), {"facts": facts, "markets": ["IL"], "periods": ["2026-W48"]})
+    got = {(v["metric_id"], v["market"]): v for v in values}
+    assert [got[(m, "IL")]["value"] for m in ("SERVICE-01", "SERVICE-02", "SERVICE-03")] == [25.0, 0.8, 0.2]
+    assert got[("SERVICE-01", "ALL")]["value"] == 25.0
+
+
+def test_service_rate_with_no_calls_shows_no_value_and_a_reason():
+    # A zero denominator is never guessed: no value, plus the reason.
+    from scorecard.stages.compute import compute
+    import yaml as y
+    from scorecard.pipeline import POLICY
+    facts = {k: [] for k in ("eligibility", "cards", "activated_cards", "loads", "transactions", "rewards",
+                             "earner_spenders", "calls", "resolved_calls", "transferred_calls")}
+    values = compute(y.safe_load(POLICY.read_text()), {"facts": facts, "markets": ["IL"], "periods": ["2026-W48"]})
+    v = next(x for x in values if x["metric_id"] == "SERVICE-02" and x["market"] == "IL")
+    assert v["value"] is None and v["reason"]
+
+
+def _qa_faults():
+    import sys
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2] / "qa"))
+    import faults
+    return faults
+
+
+def test_contract_blocks_calls_missing_for_some_states(tmp_path):
+    s = LocalStorage(tmp_path)
+    _qa_faults().inject(s, "cc-set", ["calls-missing-states"])
+    on_marker(s, "raw/cc-set/eligibility/_SUCCESS")
+    with pytest.raises(AuditFailed, match=r"Contact center: no calls for IL, TX \(expected 5 states, received 3\)"):
+        build_report(s, "cc-set")
+
+
+def test_contract_blocks_repeated_call_id(tmp_path):
+    s = LocalStorage(tmp_path)
+    _qa_faults().inject(s, "cc-set", ["repeated-call-id"])
+    on_marker(s, "raw/cc-set/eligibility/_SUCCESS")
+    with pytest.raises(AuditFailed, match=r"Contact center: 5 calls sent more than once"):
+        build_report(s, "cc-set")
+
+
+def test_contract_blocks_unagreed_reason_or_outcome(store):
+    key = "raw/test-set/contact_center/calls.csv"
+    store.write_text(key, store.read_text(key).replace(",resolved", ",solved", 1))
+    with pytest.raises(AuditFailed, match="outcome 'solved'"):
         build_report(store, "test-set")

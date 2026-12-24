@@ -1,0 +1,49 @@
+# Source-system contract: what the pipeline expects in raw/<set>/contact_center/
+system: contact_center
+description: The contact center's weekly call extract, one row per call about the benefit card.
+tables:
+  calls:
+    file: calls.csv
+    columns:
+      call_id:
+        type: string
+        description: Call identifier. Unique; a call is sent once.
+      member_id:
+        type: string
+        description: Member identifier. Tokenized at ingestion; never leaves the pipeline raw.
+      call_date:
+        type: string
+        description: Date of the call (ISO date).
+      reason:
+        type: string
+        description: "Why the member called: balance, declined, not_received, activation or other."
+      outcome:
+        type: string
+        description: "How the call ended: resolved or transferred (to the card vendor)."
+
+# Data contract: plain-language promises this source makes on every delivery.
+# owner: who fixes a broken promise (GitHub user, gets the issue). business_contact: told on escalation (to be named).
+owner: fmlin0429712024
+business_contact: fmlin0429712024
+contract:
+  - id: all-states
+    promise: Calls are sent for members in every state the program operates in (AZ, CA, FL, IL, TX).
+    check: covers_markets
+    table: calls
+  - id: no-repeated-calls
+    promise: Each call is sent once; a call id never appears twice, including in a re-sent file.
+    check: unique_ids
+    table: calls
+    key: call_id
+  - id: full-latest-week
+    promise: Calls run to the end of the latest week, not part-way through it.
+    check: covers_period
+    table: calls
+    date_field: call_date
+  - id: agreed-values
+    promise: Every call has one of the agreed reasons and one of the two outcomes (resolved, transferred).
+    check: allowed_values
+    table: calls
+    fields:
+      reason: [balance, declined, not_received, activation, other]
+      outcome: [resolved, transferred]

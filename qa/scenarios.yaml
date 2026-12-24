@@ -91,3 +91,14 @@ scenarios:
     title: The data behind the report meets every source contract
     question: Every data-contract check recorded with this report passed.
     expected: pass
+
+  - id: Q8
+    given: 'David, the National Manager, is signed in'
+    when: 'he opens the Member service card for any state and week'
+    then: 'it shows card calls per 1,000 cardholders, first-call resolution and transfer rate, each marked provisional with its rule and source, and resolved plus transferred add up to all calls'
+    persona: david
+    check: rule
+    rule: member_service_card
+    title: The Member service card is complete and adds up
+    question: Member service has its three KPIs, each provisional with a rule and source, and resolution + transfer rates sum to 100% wherever there are calls.
+    expected: pass

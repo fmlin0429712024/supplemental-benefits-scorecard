@@ -14,16 +14,16 @@ land() { python -c "import sys; from scorecard.synth import generate; from score
 generate(from_env('$DATA_ROOT'), '$SET', systems=sys.argv[1:])" "$@"; }
 
 BEFORE=$(count)
-echo "Set $SET: landing 2 of 3 sources"
-land eligibility card_processor
+echo "Set $SET: landing 3 of 4 sources"
+land eligibility card_processor rewards
 sleep 45
-gsutil -q stat "$DATA_ROOT/raw/$SET/_CLAIMED" 2>/dev/null && fail "claimed with only 2 sources"
-[ "$(count)" -eq "$BEFORE" ] || fail "a run started with only 2 sources"
+gsutil -q stat "$DATA_ROOT/raw/$SET/_CLAIMED" 2>/dev/null && fail "claimed with only 3 sources"
+[ "$(count)" -eq "$BEFORE" ] || fail "a run started with only 3 sources"
 
-echo "Landing the 3rd source"
-land rewards
+echo "Landing the 4th source"
+land contact_center
 for _ in $(seq 30); do gsutil -q stat "$DATA_ROOT/raw/$SET/_CLAIMED" 2>/dev/null && break; sleep 10; done
-gsutil -q stat "$DATA_ROOT/raw/$SET/manifest.yaml" || fail "no manifest after 3 sources"
+gsutil -q stat "$DATA_ROOT/raw/$SET/manifest.yaml" || fail "no manifest after 4 sources"
 gsutil -q stat "$DATA_ROOT/raw/$SET/_CLAIMED"      || fail "gate never claimed the set"
 
 for _ in $(seq 60); do gsutil -q stat "$DATA_ROOT/presentation/$SET/report.json" 2>/dev/null && break; sleep 10; done

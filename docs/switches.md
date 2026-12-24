@@ -14,4 +14,4 @@ Everything below is optional. With none of them used, the project still builds, 
 
 Automatic, no switch: CI on every PR · CD on every merge (dev → qa → prod waits) · Ops delivery every day at 08:17 Chicago (Mondays planted bad) · Infra plan/apply when `infra/` changes.
 
-Planted faults (for `qa/faults.py`, UAT and Ops): `missing-states` · `partial-week` · `resent-file`. All three are blocked by data contracts; CI proves it on every PR.
+Planted faults (for `qa/faults.py`, UAT and Ops): `missing-states` · `partial-week` · `resent-file` · `calls-missing-states` · `repeated-call-id`. All five are blocked by data contracts; CI proves it on every PR.

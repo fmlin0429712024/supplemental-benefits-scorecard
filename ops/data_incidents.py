@@ -22,7 +22,8 @@ from scorecard.sources import CONTRACTS
 
 API = "https://api.github.com"
 ESCALATE_AFTER = 2      # broken deliveries in a row before the business contact is pulled in
-NAMES = {"eligibility": "Eligibility", "card_processor": "Card processor", "rewards": "Rewards"}
+NAMES = {"eligibility": "Eligibility", "card_processor": "Card processor", "rewards": "Rewards",
+         "contact_center": "Contact center"}
 
 
 def gh(method: str, path: str, body: dict | None = None):
