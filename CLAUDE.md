@@ -6,4 +6,4 @@
 - One issue = one PR; the human merges and signs off prod. AI never merges or deploys.
 - Synthetic data only. No real company names, schemas or metric definitions.
 
-Map: `pipeline/` (data + business logic) · `web/` (sign-in, RBAC, UI) · `infra/` (Terraform) · `qa/` (UAT scenarios, planted faults) · `ops/` (delivery checks → issues) · `docs/` (start at `pipeline.md`).
+Map: `pipeline/` (data + business logic) · `web/` (sign-in, RBAC, UI) · `infra/` (Terraform) · `intake/` (business notes → drafted issues) · `qa/` (UAT scenarios, planted faults) · `ops/` (delivery checks → issues) · `docs/` (start at `pipeline.md`).

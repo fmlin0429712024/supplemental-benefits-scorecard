@@ -1,0 +1,32 @@
+# Intake: business workshop notes → a drafted issue (labels from-business, needs-triage).
+# A human reads the draft, edits it if needed, and adds `ready` to have it built.
+name: Intake · notes → issue
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "Notes file in the repo"
+        default: intake/notes/2026-12-call-center-workshop.md
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NOTES: ${{ inputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Claude drafts the issue from the notes
+        env: {ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}"}
+        run: python3 intake/draft_issue.py "$NOTES" > draft.md
+      - name: Open it for a human to confirm
+        run: |
+          title=$(head -1 draft.md); tail -n +3 draft.md > body.md
+          printf '\n\n---\n_Drafted by Claude from `%s`. A human confirms it: edit if needed, then add `ready` to build it._\n' "$NOTES" >> body.md
+          url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file body.md --label from-business --label needs-triage)
+          echo "Drafted: $url" >> "$GITHUB_STEP_SUMMARY"
