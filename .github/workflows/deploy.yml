@@ -1,5 +1,5 @@
-# Deploy one environment. Called by cd.yml: dev, then (after QA and approval) prod.
-name: Deploy
+# Reusable workflow (a component, never run on its own). Deploy one environment. Called by cd.yml: dev, then (after QA and approval) prod.
+name: Deploy (reusable)
 on:
   workflow_call:
     inputs:
