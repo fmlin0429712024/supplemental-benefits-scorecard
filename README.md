@@ -49,14 +49,6 @@ A Medicare Advantage supplemental-benefits card (groceries, OTC, rewards) whose 
 
 Definitions: [metrics.md](docs/metrics.md) · access: [security.md](docs/security.md).
 
-## Quick start
-
-```bash
-make all     # synthetic data → pipeline → data/presentation/latest/report.{json,html}
-make test    # pipeline tests
-make web     # scorecard at http://localhost:3000
-```
-
 **Stack:** Python · Next.js/TypeScript · Terraform · GitHub Actions · Anthropic API · GCP (Cloud Run, Cloud Storage, Eventarc, Secret Manager)
 
 ## Repository map
