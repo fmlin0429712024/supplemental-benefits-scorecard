@@ -13,6 +13,7 @@ Each source's contract lives with its schema in `pipeline/sources/<system>.yaml`
 | Eligibility | covers every state the program operates in (AZ, CA, FL, IL, TX) | run blocked |
 | Card processor | card accounts are sent for members in every state | run blocked |
 | Rewards | rewards are sent for members in every state | run blocked |
+| Rewards | each reward is sent once (no re-sent file under new IDs) | run blocked |
 | Card processor | purchases run to the end of the latest week | run blocked |
 | Rewards | rewards run to the end of the latest week | run blocked |
 

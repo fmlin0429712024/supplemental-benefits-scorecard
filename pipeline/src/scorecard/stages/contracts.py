@@ -50,7 +50,21 @@ def covers_period(system, promise, t, contracts):
                 if not ok else f"{NAMES[system]}: {label} reach the end of the period ({latest})")
 
 
-CHECKS = {f.__name__: f for f in (markets_expected, covers_markets, covers_period)}
+def no_resends(system, promise, t, contracts):
+    """A re-sent file repeats records under new IDs: same content, different key. Count those repeats."""
+    rows = t[f"{system}.{promise['table']}"]
+    key_field = promise["key"]
+    seen, repeats = set(), 0
+    for r in rows:
+        k = tuple(sorted((c, v) for c, v in r.items() if c != key_field))
+        repeats += k in seen
+        seen.add(k)
+    label = promise["table"].replace("_", " ")
+    return not repeats, (f"{NAMES[system]}: {repeats} {label} repeat earlier ones under new IDs (file re-sent?)"
+                         if repeats else f"{NAMES[system]}: no repeated {label}")
+
+
+CHECKS = {f.__name__: f for f in (markets_expected, covers_markets, covers_period, no_resends)}
 
 
 def check_contracts(t: dict[str, list[dict]], contracts: dict = CONTRACTS) -> list[dict]:

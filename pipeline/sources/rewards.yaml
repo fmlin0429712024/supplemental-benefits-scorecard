@@ -35,3 +35,8 @@ contract:
     check: covers_period
     table: rewards_earned
     date_field: earned_date
+  - id: no-resends
+    promise: Each reward is sent once; a re-sent file must not repeat rewards under new IDs.
+    check: no_resends
+    table: rewards_earned
+    key: reward_id
