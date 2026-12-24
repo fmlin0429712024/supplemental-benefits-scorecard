@@ -67,4 +67,4 @@ Only people who can label issues (collaborators) can trigger `ready`; strangers 
 - **Least privilege** — each identity can do one job; no long-lived keys.
 - **Humans decide, machines prove.**
 
-Details: [testing](testing.md) · [ship](ship.md) · [run](run.md) · [security](security.md)
+Details: [AI in the loop](ai-in-the-loop.md) · [testing](testing.md) · [ship](ship.md) · [run](run.md) · [security](security.md)
