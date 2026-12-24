@@ -26,9 +26,9 @@ This is the "we cover 11 states, why did only 7 arrive?" problem, caught at the 
 |---|---|---|---|
 | 1 · Shift-left | CI, on every PR | a planted bad delivery (`missing-states`) must be **blocked** | ✅ v0.7 |
 | 2 · QA stage | live dev, before sign-off | the delivery behind the live report must **meet every contract** (scenario Q7) | ✅ v0.7 |
-| 3 · Operations | production, every real delivery | each arrival checked; a broken promise becomes an issue for the source owner | next |
+| 3 · Operations | production, every real delivery | each arrival checked; a broken promise becomes an issue for the source owner | ✅ v0.8 |
 
-Code is tested once; data arrives new every week. That is why layer 3, the operations layer, matters most for data. It is the next step.
+Code is tested once; data arrives new every week. That is why layer 3, the operations layer, matters most for data.
 
 ## Who owns what
 
@@ -38,3 +38,28 @@ Code is tested once; data arrives new every week. That is why layer 3, the opera
 
 ## Adding a promise
 Add a line to the source's `contract:` list (promise text + check kind). New check kinds live in `pipeline/src/scorecard/stages/contracts.py`.
+
+## Layer 3 · Operations — the loop nobody has to run
+
+`.github/workflows/ops.yml` simulates the three source systems: once a day it drops a delivery into **prod**.
+On Mondays the card vendor "forgets" two states (a planted fault). You can also send one by hand: Actions → *Ops · data deliveries* → *Run workflow*.
+
+```
+delivery lands ─► gate ─► pipeline ─► contracts checked
+                                         ├─ all kept  → report updated; any open from-data issue closes itself ("fixed by …")
+                                         └─ broken    → delivery blocked, live report keeps last good data
+                                                        → issue opened, assigned to the source OWNER, with the evidence
+                                                        → still broken on the next delivery → label `escalated`, business contact notified
+```
+
+| Who | Does | When |
+|---|---|---|
+| The system | detects, blocks, opens the issue, notifies, closes when fixed | every delivery |
+| Source owner | re-sends a good delivery | when assigned |
+| Business contact (PM) | coordinates; this is when a meeting is worth having | only on escalation |
+| FDE | keeps the contracts and owners correct | when sources change |
+
+No triage step: contract checks are deterministic rules, so they don't raise false alarms. (AI-judged findings, like UAT judge checks, do get triaged by a human.)
+
+Owners live in each contract: `owner` (fixes it) and `business_contact` (escalation), as GitHub users.
+Code: `ops/data_incidents.py` turns one delivery's contract results into issue actions and prints a source-health table into the run summary.

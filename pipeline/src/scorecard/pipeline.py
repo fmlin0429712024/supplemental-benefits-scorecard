@@ -9,7 +9,7 @@ from pathlib import Path
 import jsonschema
 import yaml
 
-from scorecard.stages.audit import audit
+from scorecard.stages.audit import AuditFailed, audit
 from scorecard.stages.compute import NATIONAL, compute
 from scorecard.stages.conform import FACT_SYSTEMS, conform
 from scorecard.stages.ingest import ingest
@@ -55,7 +55,11 @@ def build_report(storage: Storage, delivery_set: str, env: str = "local") -> dic
     for key, rows in tables.items():  # traceability: tokenized source tables as JSON
         src, tb = key.split(".")
         storage.write_text(f"{stage}/{src}/{tb}.json", json.dumps(rows))
-    audits = audit(manifest, tables)
+    try:
+        audits = audit(manifest, tables)
+    except AuditFailed as e:  # record why the delivery was blocked, then stop: latest/ keeps the last good report
+        storage.write_text(f"{stage}/audits.json", json.dumps(e.results, indent=2))
+        raise
     storage.write_text(f"{stage}/audits.json", json.dumps(audits, indent=2))
     model = conform(manifest, tables)
     for name, rows in model["facts"].items():

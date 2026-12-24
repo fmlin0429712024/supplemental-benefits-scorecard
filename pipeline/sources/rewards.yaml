@@ -22,6 +22,9 @@ tables:
         description: US dollars.
 
 # Data contract: plain-language promises this source makes on every delivery.
+# owner: who fixes a broken promise (GitHub user, gets the issue). business_contact: told on escalation.
+owner: fmlin0429712024
+business_contact: fmlin0429712024
 contract:
   - id: all-states
     promise: Rewards are sent for members in every state.

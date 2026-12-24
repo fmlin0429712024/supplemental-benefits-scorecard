@@ -143,3 +143,19 @@ def test_every_contract_promise_is_reported(store):
     r = build_report(store, "test-set")
     promises = [a for a in r["audits"] if a["check"].startswith("contract:")]
     assert len(promises) == 3 and all(a["passed"] and a["promise"] for a in promises)
+
+
+def test_blocked_delivery_still_records_why(store):
+    # Operations needs the evidence even when a run is blocked: audits.json is written before stopping.
+    import json, yaml
+    counts = _drop_states(store, {"IL", "TX"})
+    m = yaml.safe_load(store.read_text("raw/test-set/manifest.yaml"))
+    for f, n in counts.items():
+        m["files"][f"card_processor/{f}"]["rows"] = n
+    store.write_text("raw/test-set/manifest.yaml", yaml.safe_dump(m))
+    with pytest.raises(AuditFailed):
+        build_report(store, "test-set")
+    audits = json.loads(store.read_text("staging/test-set/audits.json"))
+    broken = [a for a in audits if not a["passed"]]
+    assert [a["check"] for a in broken] == ["contract:card_processor:all-states"]
+    assert not store.exists("presentation/test-set/report.json")

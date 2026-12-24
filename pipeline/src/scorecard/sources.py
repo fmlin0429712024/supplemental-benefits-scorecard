@@ -30,7 +30,8 @@ def load_contracts(directory: Path = SOURCES_DIR) -> dict[str, dict]:
     for f in sorted(directory.glob("*.yaml")):
         doc = yaml.safe_load(f.read_text())
         out[doc["system"]] = {"contract": doc.get("contract", []),
-                              "expected_markets": doc.get("expected_markets")}
+                              "expected_markets": doc.get("expected_markets"),
+                              "owner": doc.get("owner"), "business_contact": doc.get("business_contact")}
     return out
 
 
