@@ -142,7 +142,7 @@ def test_contract_blocks_delivery_missing_states(store):
 def test_every_contract_promise_is_reported(store):
     r = build_report(store, "test-set")
     promises = [a for a in r["audits"] if a["check"].startswith("contract:")]
-    assert len(promises) == 5 and all(a["passed"] and a["promise"] for a in promises)
+    assert len(promises) == 6 and all(a["passed"] and a["promise"] for a in promises)
 
 
 def test_blocked_delivery_still_records_why(store):
@@ -171,3 +171,18 @@ def test_contract_blocks_partial_latest_week(tmp_path):
     on_marker(s, "raw/cut-set/eligibility/_SUCCESS")
     with pytest.raises(AuditFailed, match="latest week is incomplete"):
         build_report(s, "cut-set")
+
+
+def test_contract_blocks_rewards_resent_under_new_ids(store):
+    # Q6: the vendor re-sent a file; same rewards, new IDs. Blocked at the door, not silently cleaned.
+    import csv, io, yaml
+    key = "raw/test-set/rewards/rewards_earned.csv"
+    rows = list(csv.DictReader(io.StringIO(store.read_text(key))))
+    resent = [{**r, "reward_id": "D" + r["reward_id"][1:]} for r in rows[:5]]
+    buf = io.StringIO(); w = csv.DictWriter(buf, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows + resent)
+    store.write_text(key, buf.getvalue())
+    m = yaml.safe_load(store.read_text("raw/test-set/manifest.yaml"))
+    m["files"]["rewards/rewards_earned.csv"]["rows"] = len(rows) + 5
+    store.write_text("raw/test-set/manifest.yaml", yaml.safe_dump(m))
+    with pytest.raises(AuditFailed, match=r"Rewards: 5 rewards earned repeat earlier ones under new IDs"):
+        build_report(store, "test-set")
