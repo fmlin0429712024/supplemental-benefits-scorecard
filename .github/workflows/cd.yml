@@ -46,5 +46,8 @@ jobs:
 
   prod:
     needs: qa
+    # Batched release: a newer run waiting for prod sign-off replaces an older waiting one.
+    # Merge several PRs, let each pass dev + QA, approve once: the latest run contains all of them.
+    concurrency: {group: release-prod, cancel-in-progress: true}
     uses: ./.github/workflows/deploy.yml
     with: {env: prod, build: false, sha: "${{ github.event.workflow_run.head_sha || github.sha }}"}

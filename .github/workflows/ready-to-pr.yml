@@ -1,0 +1,77 @@
+# Label → PR. A human confirms an issue by adding the label `ready`; Claude implements it and opens a PR.
+# The human still reviews and merges the PR, and signs off prod. AI does the work, a human approves.
+name: Ready → PR
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write        # push the work branch
+  pull-requests: write   # open the PR
+  issues: write          # comment on the issue
+  actions: write         # start CI on the new branch
+  id-token: write        # required by the Claude action
+
+concurrency: {group: "ready-${{ github.event.issue.number }}", cancel-in-progress: false}
+
+jobs:
+  implement:
+    if: github.event.label.name == 'ready'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+      BRANCH: auto/issue-${{ github.event.issue.number }}
+      TITLE: ${{ github.event.issue.title }}   # passed as data, never pasted into shell code
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -e "pipeline[dev]"
+      - run: |
+          git config user.name "claude-developer[bot]"
+          git config user.email "claude-developer@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          gh issue comment "$ISSUE" --body "Picked up: Claude is implementing this on \`$BRANCH\`. A PR will follow."
+
+      - name: Claude implements the issue
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          claude_args: --model claude-sonnet-5-5 --max-turns 40 --allowedTools "Read,Edit,Write,Glob,Grep,Bash(python:*),Bash(pytest:*),Bash(git diff:*),Bash(git status)"
+          prompt: |
+            You are the developer on this repository. Implement GitHub issue #${{ github.event.issue.number }}.
+
+            Title: ${{ github.event.issue.title }}
+
+            ${{ github.event.issue.body }}
+
+            Rules:
+            - Make the smallest change that meets "Done when". Read CONTRIBUTING.md and the docs it points to first.
+            - Add or update a test that proves the fix (pipeline/tests or qa/). Run: cd pipeline && python -m pytest -q
+            - Update docs only where behaviour changed.
+            - Do NOT commit, push or open a PR; the workflow does that after you finish.
+            - Finish with a 3–6 line summary of what you changed and why.
+
+      - name: Open the PR and start CI
+        run: |
+          if git diff --quiet && git diff --cached --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+            gh issue comment "$ISSUE" --body "Claude made no changes for this issue. Needs a human look."; exit 1
+          fi
+          git add -A
+          git commit -q -m "fix: $TITLE (#$ISSUE)"
+          git push -q -u origin "$BRANCH"
+          url=$(gh pr create --base main --head "$BRANCH" \
+                --title "$TITLE (#$ISSUE)" \
+                --body "Closes #$ISSUE
+
+          Implemented by Claude after the \`ready\` label. **A human reviews and merges.**
+
+          $(git log -1 --stat --format='' | tail -20 | sed 's/^/    /')")
+          # A PR opened with the workflow token does not start other workflows by itself: start CI explicitly.
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh issue comment "$ISSUE" --body "PR ready for review: $url"
+          echo "PR: $url" >> "$GITHUB_STEP_SUMMARY"

@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:   # lets automation start CI on a branch it created (see ready-to-pr.yml)
 
 jobs:
   pipeline:

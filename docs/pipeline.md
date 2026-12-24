@@ -45,6 +45,22 @@ Tests, end-to-end run, security test, image build, infrastructure plan. All must
 ## CD — every merge
 **Build once, promote.** dev deploys automatically and is smoke-tested; prod receives the *same* images after approval.
 
+## The loop, and where people stand
+
+```
+finding (QA · Ops) ─► drafted issue ─► 👤 label `ready` ─► Claude opens PR ─► CI ─► 👤 merge ─► dev ─► QA ─► 👤 prod sign-off
+```
+
+| Gate | Human action | Machine does the rest |
+|---|---|---|
+| `ready` label | "this finding is real, fix it" | `ready-to-pr.yml`: Claude implements it, opens a PR, starts CI |
+| Merge | review the PR | CD deploys dev and runs QA |
+| Prod sign-off | read the QA table, approve | the same images go to prod |
+
+**Small PRs, batched releases.** One issue = one PR, so each change is easy to review and easy to revert. Releases are batched: a newer run waiting for prod sign-off replaces an older one, so several merges ship with one approval.
+
+Only people who can label issues (collaborators) can trigger `ready`; strangers can't make the agent run.
+
 ## Principles
 - **Shift left** — every check is code and runs as early as it can.
 - **Everything as code** — application, infrastructure, access rules, delivery.
