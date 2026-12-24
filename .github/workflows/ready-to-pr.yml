@@ -54,12 +54,20 @@ jobs:
             - Add or update a test that proves the fix (pipeline/tests or qa/). Run: cd pipeline && python -m pytest -q
             - Update docs only where behaviour changed.
             - Do NOT commit, push or open a PR; the workflow does that after you finish.
+            - Do NOT edit anything under .github/ (workflows are changed by humans only). If the issue needs a
+              workflow change, describe it in your summary under "Needs a human: workflow change".
             - Finish with a 3–6 line summary of what you changed and why.
 
       - name: Open the PR and start CI
         run: |
           if git diff --quiet && git diff --cached --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
             gh issue comment "$ISSUE" --body "Claude made no changes for this issue. Needs a human look."; exit 1
+          fi
+          # Safety net: the workflow token may not change workflows, and AI shouldn't change the rules it runs under.
+          NOTE=""
+          if [ -n "$(git status --porcelain -- .github/)" ]; then
+            git checkout -q -- .github/ 2>/dev/null; git clean -qfd -- .github/
+            NOTE="**Needs a human:** Claude also changed files under \`.github/\`; those edits were dropped. Workflow changes are made by a human."
           fi
           git add -A
           git commit -q -m "fix: $TITLE (#$ISSUE)"
@@ -69,6 +77,8 @@ jobs:
                 --body "Closes #$ISSUE
 
           Implemented by Claude after the \`ready\` label. **A human reviews and merges.**
+
+          $NOTE
 
           $(git log -1 --stat --format='' | tail -20 | sed 's/^/    /')")
           # A PR opened with the workflow token does not start other workflows by itself: start CI explicitly.
