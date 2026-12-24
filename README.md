@@ -32,7 +32,9 @@ flowchart LR
 
 Definitions: [metrics.md](docs/metrics.md) · access: [security.md](docs/security.md).
 
-## The loop
+## The complete SDLC loop
+
+The core of the project. A change goes all the way around: **requirements → build → QA → release → operate**, and what QA and Ops find comes back in as new requirements. Nothing reaches prod without passing every stage.
 
 ```mermaid
 flowchart LR
@@ -46,6 +48,8 @@ flowchart LR
   DEV -->|"from-qa issue"| I
 ```
 
+The table reads one stage per row: what happens there, where a human decides, and the doc that explains it.
+
 | Stage | What happens | Human gate | Read |
 |---|---|---|---|
 | **Requirements** | Workshop notes → drafted issue with KPIs, data contract and done-when | Triage, add `ready` | [requirements.md](docs/requirements.md) |
@@ -56,7 +60,9 @@ flowchart LR
 
 Full walk-through: [pipeline.md](docs/pipeline.md). Every manual trigger and its cost: [switches.md](docs/switches.md).
 
-## Two kinds of quality
+### Inside the loop: two kinds of quality
+
+QA and Ops guard two different things, and a failure goes to a different person.
 
 **1 · Behaviour QA: is the code right?**
 - Business-readable **Given / When / Then** scenarios (Q1–Q7) in one file.
@@ -74,7 +80,9 @@ Full walk-through: [pipeline.md](docs/pipeline.md). Every manual trigger and its
 
 Read: [qa.md](docs/qa.md) · [data-contracts.md](docs/data-contracts.md).
 
-## AI-driven SDLC use cases
+### Inside the loop: AI-driven SDLC use cases
+
+Where AI does the work in the loop above, and the limit on each.
 
 AI is a layer on top of an ordinary GitHub flow. Remove it and the same issues, PRs and gates still work by hand.
 
