@@ -1,88 +1,77 @@
-# Supplemental Benefits Scorecard
+# Supplemental Benefits Scorecard — an AI-driven SDLC, end to end
 
-*A portfolio reference implementation, informed by hands-on experience with Medicare Advantage supplemental benefits programs. Built independently from scratch with fully synthetic data. It contains no employer or client data, code, or confidential information.*
+*Portfolio reference implementation. Built independently with fully synthetic data; contains no employer or client data, code or confidential information.*
 
-**A governed executive scorecard for a Medicare Advantage supplemental benefits card — taken from proof of concept to production on Google Cloud by one engineer.**
+**One business request in → working feature in production → feedback back in.** Requirements, build, QA, release and operations run as one loop on GitHub and Google Cloud. AI does the work at each stage, and a human signs off at each gate.
 
-**Live: [prod](https://scorecard-web-prod-51058313466.us-central1.run.app) · [dev](https://scorecard-web-dev-51058313466.us-central1.run.app)** · synthetic data · v0.5 · sign in as `david` (national) or `eric` (Texas), password `12345`
+**Live:** [prod](https://scorecard-web-prod-51058313466.us-central1.run.app) · [dev](https://scorecard-web-dev-51058313466.us-central1.run.app) · sign in as `david` (national) or `eric` (Texas), password `12345`
 
-**Delivery:** every change reaches production through automated gates and one human approval — [see the pipeline](docs/pipeline.md).
-
-## The problem
-
-Health plans give eligible members a card loaded with allowances (groceries, OTC, utilities) and rewards for healthy activities. The data behind it sits in **separate systems run by different teams and vendors** — eligibility, card processor, rewards. Each sees part of the story; none can answer the executive question: *is the program working?*
-
-This project joins the feeds into one funnel — **Reach → Earn → Use**, nine KPIs, by week and state — in one report where **every number traces to a source field and a written rule**. Where the data cannot support a number, the scorecard shows "—" and says why.
+## The loop
 
 ```mermaid
 flowchart LR
-  subgraph Sources["3 source systems"]
-    E[Eligibility] --- C[Card processor] --- R[Rewards]
-  end
-  Sources --> G{"Readiness gate<br/>all 3 landed?"}
-  G --> P["Pipeline<br/>parse · tokenize · audit · map · compute"]
-  P --> J[("report.json<br/>the contract")]
-  J --> W["Scorecard<br/>executive + detail views"]
+  B["Business notes"] -->|AI drafts| I["Issue"]
+  I -->|"human: ready"| D["AI builds PR"]
+  D --> CI["CI<br/>tests · data contracts"]
+  CI -->|"human: merge"| DEV["Dev + release QA<br/>(UAT scenarios)"]
+  DEV -->|"human: sign-off"| PROD["Prod"]
+  PROD --> OPS["Ops<br/>daily delivery checks"]
+  OPS -->|"from-data issue"| I
+  DEV -->|"from-qa issue"| I
 ```
 
-## From POC to production: Build · Ship · Run
+| Stage | What happens | Human gate | Read |
+|---|---|---|---|
+| **Requirements** | Workshop notes → drafted issue with KPIs, data contract and done-when | Triage, add `ready` | [requirements.md](docs/requirements.md) |
+| **Build** | Issue → branch → PR; CI runs tests and blocks every planted bad delivery | Review, merge | [build.md](docs/build.md) · [testing.md](docs/testing.md) |
+| **QA** | Same Given/When/Then scenarios run twice: shift-left on the PR, release QA on live dev | — (must all pass) | [qa.md](docs/qa.md) |
+| **Release** | Same image promoted dev → prod; newer runs replace older ones (small PRs, batched releases) | Prod sign-off | [ship.md](docs/ship.md) |
+| **Operate** | Simulated daily vendor delivery; broken data contract opens an issue, escalates, auto-closes | Owner fixes | [data-contracts.md](docs/data-contracts.md) · [run.md](docs/run.md) |
 
-| | What it shows | Read |
-|---|---|---|
-| **Build** | Code, config and data kept apart · raw → staging → presentation · a readiness gate that runs the pipeline exactly once, only when every source has landed · JSON-Schema contract between pipeline and front end · tests for every promise | [build.md](docs/build.md) |
-| **Ship** | Shift-left testing: CI tests on every PR, live smoke test after every deploy ([testing.md](docs/testing.md)) · CD to Cloud Run with keyless (OIDC) login · GitOps: Terraform planned on the PR, applied on merge · branch protection, CODEOWNERS, issues → PRs → releases | [ship.md](docs/ship.md) |
-| **Secure** | Sign-in stub (swap point for SSO) · role-based access filtered on the server: David sees the nation, Eric only Texas · signed sessions, key in Secret Manager · proven by a CI security test | [security.md](docs/security.md) |
-| **Run** | GCP platform as code · one least-privilege identity per job · event-driven trigger (Eventarc) · late-delivery alert · access as code | [run.md](docs/run.md) |
+Full walk-through: [pipeline.md](docs/pipeline.md). Every manual trigger and its cost: [switches.md](docs/switches.md).
 
-Business logic — KPI definitions and source-to-metric mapping — lives in [metrics.md](docs/metrics.md). How changes are made: [CONTRIBUTING.md](CONTRIBUTING.md).
+## AI-driven SDLC
 
-## Design patterns used
-- **Pipeline**: raw → staging → presentation, one stage feeding the next.
-- **Event-driven trigger**: a readiness gate (Eventarc) runs the pipeline exactly once, when every source has landed.
-- **Contract between back end and front end**: the pipeline produces `report.json` against a JSON Schema; the web app renders it and calculates nothing.
-- **Generator + critic**: an optional AI reviewer comments on pull requests, and a human approves every promotion to prod.
+AI is a layer on top of an ordinary GitHub flow. Remove it and the same issues, PRs and gates still work by hand.
 
-## How I work
+| Use | Trigger | What AI does | Limit |
+|---|---|---|---|
+| Intake | button | Business notes → drafted issue | Labelled `needs-triage` |
+| Developer | `ready` label | Issue → code → PR, CI started | Never edits workflows; human merges |
+| Reviewer | `claude-review` label | Comments on a PR | Comment only |
+| QA judge | every release | Judges scenarios rules can't check | A bad reply fails, never passes |
 
-- **Domain first** — understand the operation and the decisions people make before building.
-- **Deterministic first** — code computes, rules are explicit, nothing is estimated.
-- **AI does the work, a human approves** — every change goes through review, CI and a readable plan.
+Worked example and guardrails: [ai-in-the-loop.md](docs/ai-in-the-loop.md).
 
-**Stack:** Python · Next.js/TypeScript · Terraform · GitHub Actions · GCP (Cloud Run, Cloud Storage, Eventarc, Secret Manager)
+## The case: an executive scorecard
 
-## Run it
+A Medicare Advantage supplemental-benefits card (groceries, OTC, rewards) whose data sits in separate vendor systems. The pipeline joins them into one funnel, **Reach → Earn → Use**, by week and state. Every number traces to a source field and a written rule; where the data can't support a number, the scorecard shows "—" and says why. Role-based access: David sees the nation, Eric only Texas.
+
+Definitions: [metrics.md](docs/metrics.md) · access: [security.md](docs/security.md).
+
+## Quick start
 
 ```bash
-make all     # synthetic data -> pipeline -> data/presentation/latest/report.{json,html}
-make test    # pipeline test suite
-make web     # Next.js scorecard at http://localhost:3000
+make all     # synthetic data → pipeline → data/presentation/latest/report.{json,html}
+make test    # pipeline tests
+make web     # scorecard at http://localhost:3000
 ```
-Or just open `data/presentation/latest/report.html` after `make all`: one static page, data embedded.
+
+**Stack:** Python · Next.js/TypeScript · Terraform · GitHub Actions · Anthropic API · GCP (Cloud Run, Cloud Storage, Eventarc, Secret Manager)
 
 ## Repository map
 
 ```
-pipeline/            Python: the whole data path, packaged as one container
-  sources/           source-system schemas (config)       ┐
-  policy/            metric definitions and rules (config) ├ change behaviour without code
-  contract/          JSON Schema of report.json            ┘
-  src/scorecard/     stages, worker (container entrypoint), storage adapter
-  tests/
-web/                 Next.js: renders report.json, calculates nothing (second container)
-data/                local stand-in for cloud storage: raw/ → staging/ → presentation/
-deploy/              what runs in the cloud: Cloud Run job + service, per-environment settings
-infra/               Terraform: bucket, registry, identities, keyless GitHub login
-.github/workflows/   ci.yml · cd.yml · infra.yml (plan on PR, apply on merge)
-scripts/             one-time GCP bootstrap (the imperative twin of infra/)
-docs/                pipeline.md · ai-in-the-loop.md · build.md · ship.md · run.md · testing.md · metrics.md · security.md
+intake/      business notes → drafted issues
+pipeline/    data path and business logic (sources, policy, contract, stages)
+web/         sign-in, role-based access, UI — renders report.json, calculates nothing
+qa/          UAT scenarios (Given/When/Then), planted faults, runner
+ops/         daily delivery checks → issues
+infra/       Terraform
+.github/     CI, CD (dev → qa → prod), AI workflows, issue templates
+docs/        start at pipeline.md
 ```
 
-## Status
+## Releases
 
-| Release | Delivered |
-|---|---|
-| v0.1 | Pipeline, contract, web, CI/CD to Cloud Run (one area — *Use* — fully computed; five laid out) |
-| v0.2 | Event-driven run: readiness gate, Eventarc trigger, deadline alert; Terraform under GitOps |
-| v0.3 | Business logic: one executive funnel, Reach → Earn → Use — nine KPIs, 8 weeks, by state ([metrics.md](docs/metrics.md)) |
-| v0.4 | Security: sign-in and role-based access, national vs. state ([security.md](docs/security.md)) |
-| v0.5 | Release: dev on every merge, then the same images promoted to prod after human approval ([ship.md](docs/ship.md)) |
+v0.1 pipeline + CI/CD · v0.2 event-driven run · v0.3 business logic · v0.4 security · v0.5 dev → prod promotion · v0.6 QA stage · v0.7 data contracts · v0.8 ops loop · v0.9 AI in the loop (intake → PR → prod).
