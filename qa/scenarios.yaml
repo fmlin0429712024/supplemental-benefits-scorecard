@@ -1,6 +1,7 @@
 # UAT scenarios: the business's acceptance checks, written as data.
 #   check: rule  -> deterministic code in qa/uat.py (same answer every run)
 #   check: judge -> Claude reads the persona's data and answers the question (judgment)
+# given / when / then: the scenario in plain language, for business readers (BDD style).
 # expected: what this scenario should return on the standard QA run (both faults injected).
 personas:
   david: {name: David, title: National Manager, scope: "National and all states"}
@@ -8,6 +9,9 @@ personas:
 
 scenarios:
   - id: Q1
+    given: 'David, the National Manager, is signed in'
+    when: 'he reads the funnel for every state and week'
+    then: 'cards issued never exceed eligible members, and every rate is between 0% and 100%'
     persona: david
     check: rule
     rule: funnel_never_widens
@@ -16,6 +20,9 @@ scenarios:
     expected: pass
 
   - id: Q2
+    given: 'David is signed in and turns on "Show logic"'
+    when: 'he looks at each KPI'
+    then: 'every KPI shows its unit, formula, written rule and source system(s)'
     persona: david
     check: rule
     rule: every_kpi_explained
@@ -24,6 +31,9 @@ scenarios:
     expected: pass
 
   - id: Q3
+    given: 'Eric, the Texas Manager, is signed in'
+    when: 'he opens the scorecard'
+    then: 'he sees Texas only: no National figures and no other state'
     persona: eric
     check: rule
     rule: sees_only_own_state
@@ -32,6 +42,9 @@ scenarios:
     expected: pass
 
   - id: Q4
+    given: 'Eric is signed in'
+    when: 'he reads the Reach card for Texas across the 8 weeks'
+    then: 'he can explain in a sentence or two how card activation is trending'
     persona: eric
     check: judge
     title: The Texas activation story is clear
@@ -42,6 +55,9 @@ scenarios:
     expected: pass
 
   - id: Q5
+    given: 'David is signed in'
+    when: 'he compares the latest week with the 7 weeks before it'
+    then: 'the latest week looks complete, not like a sudden collapse of activity'
     persona: david
     check: judge
     title: The latest week is complete
@@ -54,6 +70,9 @@ scenarios:
     fault: partial-week
 
   - id: Q6
+    given: 'David is signed in'
+    when: 'he reads Rewards earned for every state, week by week'
+    then: 'no state jumps to two or three times its usual level for a single week'
     persona: david
     check: judge
     title: No implausible jumps by state

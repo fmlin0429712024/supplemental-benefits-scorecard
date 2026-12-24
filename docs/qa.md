@@ -22,6 +22,8 @@ PR / on demand ─► ephemeral copy + planted faults   merge ─► dev ─► 
 
 The scenarios are the same file. The QA owners write them; developers run them early; the release runs them again at the gate. "Passed on my side, failed on yours" can't happen, because both sides use one definition of done.
 
+**The sign-off page** is the CD run summary: a results table, then every scenario as an expandable block (Given / When / Then, expected, what was seen, evidence). A business reader never opens a file. This is BDD-style living documentation, done with GitHub alone: no Cucumber, no Allure.
+
 **Sign-off** is the prod approval (GitHub Environment `prod`). The approver reads the release-UAT table in the CD run summary, then approves. GitHub records who signed and when.
 
 ## The six scenarios — `qa/scenarios.yaml`
