@@ -53,7 +53,20 @@ def resent_file(storage, base):
     _write(storage, f"{base}/rewards/rewards_earned.csv", rows + dupes, list(rows[0]))
 
 
-FAULTS = {"partial-week": partial_week, "resent-file": resent_file}
+def missing_states(storage, base):
+    """The card vendor's delivery silently leaves out two states (IL, TX). Breaks a data contract."""
+    gone_states = {"IL", "TX"}
+    gone = {r["member_id"] for r in _read(storage, f"{base}/eligibility/members.csv") if r["market"] in gone_states}
+    accounts = _read(storage, f"{base}/card_processor/card_accounts.csv")
+    cards = {r["card_id"] for r in accounts if r["member_id"] in gone}
+    _write(storage, f"{base}/card_processor/card_accounts.csv",
+           [r for r in accounts if r["member_id"] not in gone], list(accounts[0]))
+    for key in ("card_processor/allowance_loads.csv", "card_processor/transactions.csv"):
+        rows = _read(storage, f"{base}/{key}")
+        _write(storage, f"{base}/{key}", [r for r in rows if r["card_id"] not in cards], list(rows[0]))
+
+
+FAULTS = {"partial-week": partial_week, "resent-file": resent_file, "missing-states": missing_states}
 
 
 def inject(storage, delivery_set: str, faults: list[str]) -> None:

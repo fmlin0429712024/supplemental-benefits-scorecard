@@ -77,7 +77,16 @@ def sees_only_own_state(rep: dict) -> tuple[bool, str]:
     return (markets == {"TX"}, f"markets visible: {', '.join(sorted(markets))}")
 
 
-RULES = {f.__name__: f for f in (funnel_never_widens, every_kpi_explained, sees_only_own_state)}
+def contracts_met(rep: dict) -> tuple[bool, str]:
+    promises = [a for a in rep.get("audits", []) if a["check"].startswith("contract:")]
+    broken = [a["detail"] for a in promises if not a["passed"]]
+    if not promises:
+        return False, "no data-contract results found with this report"
+    return (not broken, "; ".join(broken) if broken
+            else f"{len(promises)} promises kept: " + "; ".join(a["detail"] for a in promises))
+
+
+RULES = {f.__name__: f for f in (funnel_never_widens, every_kpi_explained, sees_only_own_state, contracts_met)}
 
 
 # ---------- judge checks: Claude ----------

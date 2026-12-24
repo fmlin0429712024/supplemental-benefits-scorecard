@@ -82,3 +82,14 @@ scenarios:
       then returning to normal? Fail only if such a one-week spike exists; name the state and week.
     expected: fail
     fault: resent-file
+
+  - id: Q7
+    given: 'David, the National Manager, is signed in'
+    when: 'he checks the data behind this week''s report'
+    then: 'every source kept every promise in its data contract (for example: all states arrived)'
+    persona: david
+    check: rule
+    rule: contracts_met
+    title: The data behind the report meets every source contract
+    question: Every data-contract check recorded with this report passed.
+    expected: pass

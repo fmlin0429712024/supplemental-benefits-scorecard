@@ -22,6 +22,16 @@ jobs:
           python -m scorecard.synth
           python -m scorecard.gate --run   # markers -> gate -> pipeline, as in the cloud
           test -s data/presentation/latest/report.html
+      - name: "Data contract blocks a bad delivery (planted fault: two states missing)"
+        working-directory: .
+        env: {DATA_ROOT: ./data-bad, PYTHONPATH: pipeline/src}
+        run: |
+          python qa/faults.py --set bad --faults missing-states
+          if python -m scorecard.gate --run > out.txt 2>&1; then
+            echo "::error::a delivery missing two states was NOT blocked"; cat out.txt; exit 1
+          fi
+          grep -q "no card accounts for IL, TX" out.txt || { cat out.txt; exit 1; }
+          grep -o "Card processor: no card accounts for IL, TX ([^)]*)" out.txt | head -1 | tee -a "$GITHUB_STEP_SUMMARY"
 
   web:
     runs-on: ubuntu-latest

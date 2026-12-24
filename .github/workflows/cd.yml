@@ -31,7 +31,7 @@ jobs:
         with: {ref: "${{ github.event.workflow_run.head_sha || github.sha }}"}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - name: Run the six scenarios as David and Eric on live dev
+      - name: Run the UAT scenarios as David and Eric on live dev
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           URL: ${{ needs.dev.outputs.url }}

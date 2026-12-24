@@ -1,0 +1,49 @@
+"""Data contracts: each source's plain-language promises, checked on every delivery.
+
+The contract lives with the source's schema (pipeline/sources/<system>.yaml). Each promise names
+a check kind implemented here. Messages are written for business readers: what is missing, where.
+"""
+from __future__ import annotations
+
+from scorecard.sources import CONTRACTS
+
+NAMES = {"eligibility": "Eligibility", "card_processor": "Card processor", "rewards": "Rewards"}
+
+
+def _expected(contracts) -> list[str]:
+    return contracts["eligibility"]["expected_markets"]
+
+
+def markets_expected(system, promise, t, contracts):
+    expected = set(_expected(contracts))
+    seen = {r["market"] for r in t["eligibility.members"]}
+    missing = sorted(expected - seen)
+    return not missing, (f"{NAMES[system]}: no members for {', '.join(missing)} "
+                         f"(expected {len(expected)} states, received {len(seen & expected)})" if missing
+                         else f"{NAMES[system]}: all {len(expected)} states present")
+
+
+def covers_markets(system, promise, t, contracts):
+    expected = set(_expected(contracts))
+    market_of = {r["member_token"]: r["market"] for r in t["eligibility.members"]}
+    rows = t[f"{system}.{promise['table']}"]
+    if rows and "member_token" not in rows[0]:
+        return True, "not applicable"
+    seen = {market_of.get(r["member_token"]) for r in rows}
+    missing = sorted(expected - seen)
+    return not missing, (f"{NAMES[system]}: no {promise['table'].replace('_', ' ')} for {', '.join(missing)} "
+                         f"(expected {len(expected)} states, received {len(seen & expected)})" if missing
+                         else f"{NAMES[system]}: all {len(expected)} states present")
+
+
+CHECKS = {f.__name__: f for f in (markets_expected, covers_markets)}
+
+
+def check_contracts(t: dict[str, list[dict]], contracts: dict = CONTRACTS) -> list[dict]:
+    res = []
+    for system, c in contracts.items():
+        for promise in c["contract"]:
+            ok, detail = CHECKS[promise["check"]](system, promise, t, contracts)
+            res.append({"check": f"contract:{system}:{promise['id']}", "level": "blocking", "passed": bool(ok),
+                        "detail": detail, "promise": promise["promise"]})
+    return res

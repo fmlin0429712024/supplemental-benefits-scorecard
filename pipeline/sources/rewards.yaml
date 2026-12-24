@@ -20,3 +20,10 @@ tables:
       amount:
         type: number
         description: US dollars.
+
+# Data contract: plain-language promises this source makes on every delivery.
+contract:
+  - id: all-states
+    promise: Rewards are sent for members in every state.
+    check: covers_markets
+    table: rewards_earned
