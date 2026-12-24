@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import urllib.parse
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -93,12 +94,15 @@ Be strict and fair: fail only with concrete evidence from the data. Reply with J
 
 
 def judge(persona: dict, question: str, data: str) -> dict:
-    body = {"model": MODEL, "max_tokens": 400, "temperature": 0,
+    body = {"model": MODEL, "max_tokens": 400,
             "messages": [{"role": "user", "content": JUDGE.format(question=question, data=data, **persona)}]}
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=json.dumps(body).encode(), headers={
         "x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01", "content-type": "application/json"})
-    with urllib.request.urlopen(req, timeout=90) as r:
-        text = "".join(b.get("text", "") for b in json.load(r)["content"])
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r:
+            text = "".join(b.get("text", "") for b in json.load(r)["content"])
+    except urllib.error.HTTPError as e:  # surface the API's reason, not just the status
+        raise SystemExit(f"Claude API error {e.code}: {e.read().decode()[:500]}") from None
     return json.loads(text[text.index("{"): text.rindex("}") + 1])
 
 
