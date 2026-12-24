@@ -1,4 +1,4 @@
-# Deploy one environment. Called by cd.yml: dev first, then prod after approval.
+# Deploy one environment. Called by cd.yml: dev, then (after QA and approval) prod.
 name: Deploy
 on:
   workflow_call:
@@ -6,8 +6,8 @@ on:
       env:   {type: string, required: true}    # dev | prod
       sha:   {type: string, required: true}    # the commit CI tested
       build: {type: boolean, default: false}   # only dev builds images
-    secrets:
-      ANTHROPIC_API_KEY: {required: false}       # release UAT (dev only)
+    outputs:
+      url: {value: "${{ jobs.deploy.outputs.url }}"}   # the site, for the QA stage
 
 permissions:
   contents: read
@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ inputs.env }}   # "prod" has required reviewers: the job waits for approval here
     concurrency: {group: "deploy-${{ inputs.env }}", cancel-in-progress: false}
+    outputs:
+      url: ${{ steps.verify.outputs.url }}
     env:
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       TARGET: ${{ inputs.env }}
@@ -98,6 +100,7 @@ jobs:
           DATA_ROOT="gs://${BUCKET}" python -m scorecard.synth demo
 
       - name: Run the pipeline once and smoke-test the site
+        id: verify
         run: |
           SET=demo   # the gate writes the manifest a few seconds after the seed's markers
           for _ in $(seq 12); do gsutil -q stat gs://${BUCKET}/raw/demo/manifest.yaml && break; sleep 5; done
@@ -110,18 +113,10 @@ jobs:
           URL=$(gcloud run services describe scorecard-web-${ENV} --region "$REGION" --format 'value(status.url)')
           test "$READY" = "True"
           echo "Deployed: $URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test the live gate (post-deploy)
         if: env.ENV == 'dev'
         run: |
           scripts/smoke-test.sh "$ENV" "$REGION" "$BUCKET"
 
-      - name: Release UAT on live dev — the evidence for prod sign-off
-        if: env.ENV == 'dev'
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          URL=$(gcloud run services describe scorecard-web-${ENV} --region "$REGION" --format 'value(status.url)')
-          set +e; python qa/uat.py --base-url "$URL" --out qa-results --release; rc=$?; set -e
-          cat qa-results/report.md >> "$GITHUB_STEP_SUMMARY"
-          exit $rc   # any failure fails dev, so the prod job never starts
