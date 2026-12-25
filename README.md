@@ -72,6 +72,15 @@ The whole project was built with AI. Inside the running loop, four steps call a 
 | **Reviewer** | `claude-review` label | Comments on a PR | Comment only |
 | **QA judge** | every release | Judges the scenarios that fixed rules can't check | A bad reply fails, never passes |
 
+**How it's built: workflows decide *when*, skills decide *how*.** Each judgment lives as a skill in `.claude/skills/`; a deterministic workflow in `.github/workflows/` calls it and stops the result at a human gate. A skill can also be tried alone in chat, before CI ever runs it.
+
+| Skill | Called by | Output stops at |
+|---|---|---|
+| `pr-review` | `ai-review.yml` | PR comment; human merges |
+| `issue-drafter` *(moving, #62)* | `intake.yml` | Issue labelled `needs-triage` |
+| `developer` *(moving, #62)* | `ready-to-pr.yml` | PR; human merges |
+| `uat-judge` *(moving, #62)* | `cd.yml` → `qa/uat.py` | Sign-off page; human approves prod |
+
 Worked example and guardrails: [ai-in-the-loop.md](docs/ai-in-the-loop.md).
 
 **Stack:** Python · Next.js/TypeScript · Terraform · GitHub Actions · Anthropic API · GCP (Cloud Run, Cloud Storage, Eventarc, Secret Manager)
