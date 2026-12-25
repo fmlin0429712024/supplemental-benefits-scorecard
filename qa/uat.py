@@ -21,6 +21,9 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+from pathlib import Path
+
 import yaml
 
 HERE = Path(__file__).parent
@@ -104,23 +107,19 @@ RULES = {f.__name__: f for f in (funnel_never_widens, every_kpi_explained, sees_
                                  member_service_card)}
 
 
-# ---------- judge checks: Claude ----------
-JUDGE = """You are {name}, {title} for a Medicare Advantage benefits-card program. You see: {scope}.
-You are doing user acceptance testing of your executive scorecard. Answer ONE question about the data below.
-
-Question: {question}
-
-Data (CSV; values by week, oldest to newest; ratios are 0-1; usd in dollars):
-{data}
-
-Be strict and fair: fail only with concrete evidence from the data. Reply with JSON only:
-{{"verdict": "pass" | "fail", "finding": "<one sentence a manager would understand>",
-  "evidence": "<the specific numbers, KPI, state and week>"}}"""
+# ---------- judge checks: Claude, using the uat-judge skill ----------
+def skill_text(name: str) -> str:
+    """The judgment lives in .claude/skills/<name>/SKILL.md; this script only carries it to the API."""
+    text = (ROOT / ".claude/skills" / name / "SKILL.md").read_text(encoding="utf-8")
+    return text.split("---", 2)[2].strip() if text.startswith("---") else text
 
 
 def judge(persona: dict, question: str, data: str) -> dict:
     body = {"model": MODEL, "max_tokens": 1500,
-            "messages": [{"role": "user", "content": JUDGE.format(question=question, data=data, **persona)}]}
+            "system": skill_text("uat-judge"),
+            "messages": [{"role": "user", "content": (
+                f"Persona: {persona['name']}, {persona['title']}. You see: {persona['scope']}.\n\n"
+                f"Question: {question}\n\nData (CSV):\n{data}")}]}
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=json.dumps(body).encode(), headers={
         "x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01", "content-type": "application/json"})
     try:

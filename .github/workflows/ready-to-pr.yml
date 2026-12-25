@@ -43,20 +43,13 @@ jobs:
           github_token: ${{ github.token }}
           claude_args: --model claude-sonnet-5-5 --max-turns 40 --allowedTools "Read,Edit,Write,Glob,Grep,Bash(python:*),Bash(pytest:*),Bash(git diff:*),Bash(git status)"
           prompt: |
-            You are the developer on this repository. Implement GitHub issue #${{ github.event.issue.number }}.
+            Implement GitHub issue #${{ github.event.issue.number }}.
 
             Title: ${{ github.event.issue.title }}
 
             ${{ github.event.issue.body }}
 
-            Rules:
-            - Make the smallest change that meets "Done when". Read CONTRIBUTING.md and the docs it points to first.
-            - Add or update a test that proves the fix (pipeline/tests or qa/). Run: cd pipeline && python -m pytest -q
-            - Update docs only where behaviour changed.
-            - Do NOT commit, push or open a PR; the workflow does that after you finish.
-            - Do NOT edit anything under .github/ (workflows are changed by humans only). If the issue needs a
-              workflow change, describe it in your summary under "Needs a human: workflow change".
-            - Finish with a 3–6 line summary of what you changed and why.
+            Follow the developer skill (.claude/skills/developer/SKILL.md).
 
       - name: Open the PR and start CI
         run: |
@@ -65,9 +58,9 @@ jobs:
           fi
           # Safety net: the workflow token may not change workflows, and AI shouldn't change the rules it runs under.
           NOTE=""
-          if [ -n "$(git status --porcelain -- .github/)" ]; then
-            git checkout -q -- .github/ 2>/dev/null; git clean -qfd -- .github/
-            NOTE="**Needs a human:** Claude also changed files under \`.github/\`; those edits were dropped. Workflow changes are made by a human."
+          if [ -n "$(git status --porcelain -- .github/ .claude/)" ]; then
+            git checkout -q -- .github/ .claude/ 2>/dev/null; git clean -qfd -- .github/ .claude/
+            NOTE="**Needs a human:** Claude also changed files under \`.github/\` or \`.claude/\`; those edits were dropped. Workflow changes are made by a human."
           fi
           git add -A
           git commit -q -m "fix: $TITLE (#$ISSUE)"
