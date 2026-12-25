@@ -15,9 +15,25 @@ permissions:
   id-token: write   # lets GitHub mint a short-lived token for Workload Identity Federation
 
 jobs:
+  changes:
+    # Docs-only merge (just *.md or docs/)? Nothing to ship: skip dev, QA and prod.
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ github.event.workflow_run.head_sha || github.sha }}", fetch-depth: 2}
+      - id: diff
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then echo code=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(git diff --name-only HEAD~1 HEAD)
+          echo "$files"
+          if echo "$files" | grep -qvE '(\.md$|^docs/)'; then echo code=true; else echo code=false; fi >> "$GITHUB_OUTPUT"
+
   dev:
-    # Skipped until GCP is set up (repository variable GCP_PROJECT_ID exists).
-    if: vars.GCP_PROJECT_ID != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    # Skipped until GCP is set up (repository variable GCP_PROJECT_ID exists), and for docs-only merges.
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && vars.GCP_PROJECT_ID != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     uses: ./.github/workflows/deploy.yml
     with: {env: dev, build: true, sha: "${{ github.event.workflow_run.head_sha || github.sha }}"}
 

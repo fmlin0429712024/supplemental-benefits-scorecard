@@ -128,3 +128,5 @@ Set by repo **admin** only. In a company: platform team creates the GCP side, ha
 
 - Protect `main`: PR required, CI must pass, no bypass — not even admin.
 - Optional AI review job on PRs, only when labelled `review` (keeps cost near zero).
+
+**Docs-only merges don't ship.** If a merge changes only `*.md` files or `docs/`, CD skips dev, QA and prod: nothing on the site changed. CI still runs on every PR.

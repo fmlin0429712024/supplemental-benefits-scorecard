@@ -1,88 +1,96 @@
-# Supplemental Benefits Scorecard
+# Supplemental Benefits Scorecard — a complete, LLM-driven SDLC loop
 
-*A portfolio reference implementation, informed by hands-on experience with Medicare Advantage supplemental benefits programs. Built independently from scratch with fully synthetic data. It contains no employer or client data, code, or confidential information.*
+*Portfolio reference implementation. Built independently with fully synthetic data; contains no employer or client data, code or confidential information.*
 
-**A governed executive scorecard for a Medicare Advantage supplemental benefits card — taken from proof of concept to production on Google Cloud by one engineer.**
+**One business request in → working feature in production → feedback back in.** Requirements, build, QA, release and operations run as one loop on GitHub and Google Cloud. AI does the work at each stage, and a human signs off at each gate.
 
-**Live: [prod](https://scorecard-web-prod-51058313466.us-central1.run.app) · [dev](https://scorecard-web-dev-51058313466.us-central1.run.app)** · synthetic data · v0.5 · sign in as `david` (national) or `eric` (Texas), password `12345`
+**Live:** [prod](https://scorecard-web-prod-51058313466.us-central1.run.app) · [dev](https://scorecard-web-dev-51058313466.us-central1.run.app) · sign in as `david` (national) or `eric` (Texas), password `12345`
 
-**Delivery:** every change reaches production through automated gates and one human approval — [see the pipeline](docs/pipeline.md).
+## The use case: an executive scorecard
 
-## The problem
+To run the whole loop on something real, the project uses a classic **enterprise data-integration** case.
 
-Health plans give eligible members a card loaded with allowances (groceries, OTC, utilities) and rewards for healthy activities. The data behind it sits in **separate systems run by different teams and vendors** — eligibility, card processor, rewards. Each sees part of the story; none can answer the executive question: *is the program working?*
+A health plan gives Medicare Advantage members a card loaded with allowances (groceries, OTC, utilities) and rewards for healthy activities. The data sits in **separate systems run by different teams and vendors**: eligibility, card processor, rewards, and now a contact center. Each sees part of the story; none can answer the executive question: *is the program working?*
 
-This project joins the feeds into one funnel — **Reach → Earn → Use**, nine KPIs, by week and state — in one report where **every number traces to a source field and a written rule**. Where the data cannot support a number, the scorecard shows "—" and says why.
+The pipeline joins the feeds into one funnel, **Reach → Earn → Use**, by week and state, plus a Member service card.
 
 ```mermaid
 flowchart LR
-  subgraph Sources["3 source systems"]
-    E[Eligibility] --- C[Card processor] --- R[Rewards]
+  subgraph Sources["Vendor feeds"]
+    E[Eligibility] --- C[Card processor] --- R[Rewards] --- CC[Contact center]
   end
-  Sources --> G{"Readiness gate<br/>all 3 landed?"}
-  G --> P["Pipeline<br/>parse · tokenize · audit · map · compute"]
+  Sources --> G{"Readiness gate<br/>all landed?"}
+  G --> K{"Data contracts<br/>promises kept?"}
+  K --> P["Pipeline<br/>parse · tokenize · map · compute"]
   P --> J[("report.json<br/>the contract")]
-  J --> W["Scorecard<br/>executive + detail views"]
+  J --> W["Scorecard<br/>role-based views"]
 ```
 
-## From POC to production: Build · Ship · Run
+- **Every number traces** to a source field and a written rule. Where the data can't support a number, the scorecard shows "—" and says why.
+- **Confirmed vs provisional:** a KPI the business has signed off is *confirmed*; one drafted from notes shows as *provisional* until it is.
+- **Role-based access**, filtered on the server: David sees the nation, Eric only Texas.
 
-| | What it shows | Read |
-|---|---|---|
-| **Build** | Code, config and data kept apart · raw → staging → presentation · a readiness gate that runs the pipeline exactly once, only when every source has landed · JSON-Schema contract between pipeline and front end · tests for every promise | [build.md](docs/build.md) |
-| **Ship** | Shift-left testing: CI tests on every PR, live smoke test after every deploy ([testing.md](docs/testing.md)) · CD to Cloud Run with keyless (OIDC) login · GitOps: Terraform planned on the PR, applied on merge · branch protection, CODEOWNERS, issues → PRs → releases | [ship.md](docs/ship.md) |
-| **Secure** | Sign-in stub (swap point for SSO) · role-based access filtered on the server: David sees the nation, Eric only Texas · signed sessions, key in Secret Manager · proven by a CI security test | [security.md](docs/security.md) |
-| **Run** | GCP platform as code · one least-privilege identity per job · event-driven trigger (Eventarc) · late-delivery alert · access as code | [run.md](docs/run.md) |
+Definitions: [metrics.md](docs/metrics.md) · access: [security.md](docs/security.md).
 
-Business logic — KPI definitions and source-to-metric mapping — lives in [metrics.md](docs/metrics.md). How changes are made: [CONTRIBUTING.md](CONTRIBUTING.md).
+## The complete SDLC loop
 
-## Design patterns used
-- **Pipeline**: raw → staging → presentation, one stage feeding the next.
-- **Event-driven trigger**: a readiness gate (Eventarc) runs the pipeline exactly once, when every source has landed.
-- **Contract between back end and front end**: the pipeline produces `report.json` against a JSON Schema; the web app renders it and calculates nothing.
-- **Generator + critic**: an optional AI reviewer comments on pull requests, and a human approves every promotion to prod.
+The core of the project. A change goes all the way around: **requirements → build → QA → release → operate**, and what QA and Ops find comes back in as new requirements. Nothing reaches prod without passing every stage.
 
-## How I work
-
-- **Domain first** — understand the operation and the decisions people make before building.
-- **Deterministic first** — code computes, rules are explicit, nothing is estimated.
-- **AI does the work, a human approves** — every change goes through review, CI and a readable plan.
-
-**Stack:** Python · Next.js/TypeScript · Terraform · GitHub Actions · GCP (Cloud Run, Cloud Storage, Eventarc, Secret Manager)
-
-## Run it
-
-```bash
-make all     # synthetic data -> pipeline -> data/presentation/latest/report.{json,html}
-make test    # pipeline test suite
-make web     # Next.js scorecard at http://localhost:3000
+```mermaid
+flowchart LR
+  B["Business notes"] -->|AI drafts| I["Issue"]
+  I -->|"human: ready"| D["AI builds PR"]
+  D --> CI["CI<br/>tests · data contracts"]
+  CI -->|"human: merge"| DEV["Dev + release QA<br/>(UAT scenarios)"]
+  DEV -->|"human: sign-off"| PROD["Prod"]
+  PROD --> OPS["Ops<br/>daily delivery checks"]
+  OPS -->|"from-data issue"| I
+  DEV -->|"from-qa issue"| I
 ```
-Or just open `data/presentation/latest/report.html` after `make all`: one static page, data embedded.
+
+The table reads one stage per row: what happens there, where a human decides, and the doc that explains it.
+
+| Stage | What happens | Human gate | Read |
+|---|---|---|---|
+| **Requirements** | Workshop notes → drafted issue with KPIs, data contract and done-when. QA and Ops findings also come in here as issues. | Triage, add `ready` | [requirements.md](docs/requirements.md) |
+| **Build** | Issue → branch → PR. CI runs the tests, and proves every planted bad delivery is blocked by the data contracts, for the right reason. | Review, merge | [build.md](docs/build.md) · [testing.md](docs/testing.md) |
+| **QA · behaviour** | *Is the code right?* Business-readable Given / When / Then scenarios (Q1–Q7), run twice: shift-left on every PR with planted faults, then release QA on live dev, where all must pass. The sign-off page lists every scenario. A failure opens a `from-qa` issue → code fix. | Read the sign-off page | [qa.md](docs/qa.md) |
+| **QA · data** | *Is the data right?* Each vendor feed has a data contract: written promises (every expected state, a full week, no resent files) and a named owner. Release QA (Q7) confirms live data keeps them. A broken promise stops the run; bad numbers never reach the scorecard. | — | [data-contracts.md](docs/data-contracts.md) |
+| **Release** | The same image is promoted dev → prod. A newer run waiting for sign-off replaces an older one: small PRs, batched releases. | Prod sign-off | [ship.md](docs/ship.md) |
+| **Operate** | A simulated vendor delivery lands in prod every day and is checked against the contracts. A broken one opens a `from-data` issue for the feed owner, escalates if it repeats, and closes itself when a good delivery lands. | Feed owner fixes the feed | [run.md](docs/run.md) |
+
+Full walk-through: [pipeline.md](docs/pipeline.md). Every manual trigger and its cost: [switches.md](docs/switches.md).
+
+### Inside the loop: LLM-driven use cases
+
+The whole project was built with AI. Inside the running loop, four steps call a large language model (Anthropic API) as part of the process itself. Each is a layer on top of an ordinary GitHub flow: remove it and the same issues, PRs and gates still work by hand.
+
+| Use case | Trigger | What the LLM does | Limit |
+|---|---|---|---|
+| **Intake** | button | Business notes → drafted issue | Labelled `needs-triage` |
+| **Developer** | `ready` label | Issue → code → PR, CI started | Never edits workflows; human merges |
+| **Reviewer** | `claude-review` label | Comments on a PR | Comment only |
+| **QA judge** | every release | Judges the scenarios that fixed rules can't check | A bad reply fails, never passes |
+
+Worked example and guardrails: [ai-in-the-loop.md](docs/ai-in-the-loop.md).
+
+**Stack:** Python · Next.js/TypeScript · Terraform · GitHub Actions · Anthropic API · GCP (Cloud Run, Cloud Storage, Eventarc, Secret Manager)
 
 ## Repository map
 
 ```
-pipeline/            Python: the whole data path, packaged as one container
-  sources/           source-system schemas (config)       ┐
-  policy/            metric definitions and rules (config) ├ change behaviour without code
-  contract/          JSON Schema of report.json            ┘
-  src/scorecard/     stages, worker (container entrypoint), storage adapter
-  tests/
-web/                 Next.js: renders report.json, calculates nothing (second container)
-data/                local stand-in for cloud storage: raw/ → staging/ → presentation/
-deploy/              what runs in the cloud: Cloud Run job + service, per-environment settings
-infra/               Terraform: bucket, registry, identities, keyless GitHub login
-.github/workflows/   ci.yml · cd.yml · infra.yml (plan on PR, apply on merge)
-scripts/             one-time GCP bootstrap (the imperative twin of infra/)
-docs/                pipeline.md · ai-in-the-loop.md · build.md · ship.md · run.md · testing.md · metrics.md · security.md
+intake/      business notes → drafted issues
+pipeline/    data path and business logic (sources, policy, contract, stages)
+web/         sign-in, role-based access, UI — renders report.json, calculates nothing
+qa/          UAT scenarios (Given/When/Then), planted faults, runner
+ops/         daily delivery checks → issues
+deploy/      Cloud Run job + service, per-environment settings
+infra/       Terraform
+scripts/     one-time GCP bootstrap, smoke and auth tests
+.github/     CI, CD (dev → qa → prod), AI workflows, issue templates
+docs/        start at pipeline.md
 ```
 
-## Status
+## Releases
 
-| Release | Delivered |
-|---|---|
-| v0.1 | Pipeline, contract, web, CI/CD to Cloud Run (one area — *Use* — fully computed; five laid out) |
-| v0.2 | Event-driven run: readiness gate, Eventarc trigger, deadline alert; Terraform under GitOps |
-| v0.3 | Business logic: one executive funnel, Reach → Earn → Use — nine KPIs, 8 weeks, by state ([metrics.md](docs/metrics.md)) |
-| v0.4 | Security: sign-in and role-based access, national vs. state ([security.md](docs/security.md)) |
-| v0.5 | Release: dev on every merge, then the same images promoted to prod after human approval ([ship.md](docs/ship.md)) |
+v0.1 pipeline + CI/CD · v0.2 event-driven run · v0.3 business logic · v0.4 security · v0.5 dev → prod promotion · v0.6 QA stage · v0.7 data contracts · v0.8 ops loop · v0.9 AI in the loop (intake → PR → prod).
