@@ -84,7 +84,9 @@ pipeline/    data path and business logic (sources, policy, contract, stages)
 web/         sign-in, role-based access, UI — renders report.json, calculates nothing
 qa/          UAT scenarios (Given/When/Then), planted faults, runner
 ops/         daily delivery checks → issues
+deploy/      Cloud Run job + service, per-environment settings
 infra/       Terraform
+scripts/     one-time GCP bootstrap, smoke and auth tests
 .github/     CI, CD (dev → qa → prod), AI workflows, issue templates
 docs/        start at pipeline.md
 ```
