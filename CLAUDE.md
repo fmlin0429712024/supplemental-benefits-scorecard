@@ -7,3 +7,7 @@
 - Synthetic data only. No real company names, schemas or metric definitions.
 
 Map: `pipeline/` (data + business logic) · `web/` (sign-in, RBAC, UI) · `infra/` (Terraform) · `intake/` (business notes → drafted issues) · `qa/` (UAT scenarios, planted faults) · `ops/` (delivery checks → issues) · `docs/` (start at `pipeline.md`).
+
+**Workflows vs skills.** `.github/workflows/` = deterministic orchestration (when, in what order). `.claude/skills/` = LLM judgment (how), each with a clear input → output. Scripts are plumbing only; no prompt text in workflows or scripts.
+
+**Step back at every milestone.** When a milestone closes, propose one structural improvement unprompted: "if an expert rewrote this repo, what would they change first?"

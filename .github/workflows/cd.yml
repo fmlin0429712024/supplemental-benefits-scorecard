@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   changes:
-    # Docs-only merge (just *.md or docs/)? Nothing to ship: skip dev, QA and prod.
+    # Docs-only merge (just *.md, docs/ or .claude/)? Nothing to ship: skip dev, QA and prod.
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
@@ -28,7 +28,7 @@ jobs:
           if [ "${{ github.event_name }}" = workflow_dispatch ]; then echo code=true >> "$GITHUB_OUTPUT"; exit 0; fi
           files=$(git diff --name-only HEAD~1 HEAD)
           echo "$files"
-          if echo "$files" | grep -qvE '(\.md$|^docs/)'; then echo code=true; else echo code=false; fi >> "$GITHUB_OUTPUT"
+          if echo "$files" | grep -qvE '(\.md$|^docs/|^\.claude/)'; then echo code=true; else echo code=false; fi >> "$GITHUB_OUTPUT"
 
   dev:
     # Skipped until GCP is set up (repository variable GCP_PROJECT_ID exists), and for docs-only merges.

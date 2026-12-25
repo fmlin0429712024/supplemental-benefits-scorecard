@@ -1,41 +1,31 @@
-"""Send a PR diff to Claude and print a short review in Markdown. Standard library only."""
+"""Plumbing for the pr-review skill: send the PR to Claude with the skill as instructions, print the review.
+Standard library only. The review rules live in .claude/skills/pr-review/SKILL.md."""
 import json
 import os
 import sys
 import urllib.request
+from pathlib import Path
 
 MAX_DIFF = 80_000  # characters; keeps cost and latency small
 
-PROMPT = """You are reviewing a pull request for a small production project
-(Python data pipeline, Next.js web app, Terraform on GCP, GitHub Actions).
+SKILL = Path(__file__).resolve().parents[2] / ".claude/skills/pr-review/SKILL.md"
 
-PR title: {title}
-PR description:
-{body}
 
-Review the diff below. Be brief and specific. Use exactly these sections:
-### Summary
-One or two sentences: what the change does.
-### Risks
-Bugs, security or data issues, breaking changes. Cite file and line. Write "None found" if none.
-### Tests
-What is tested, and what is missing.
-### Verdict
-One line: looks good / needs changes, and why.
-
-Diff{cut}:
-{diff}"""
+def skill_text() -> str:
+    """The judgment lives in the skill; this script only carries it to the API and back."""
+    text = SKILL.read_text(encoding="utf-8")
+    return text.split("---", 2)[2].strip() if text.startswith("---") else text
 
 
 def main(path: str) -> None:
     diff = open(path, encoding="utf-8", errors="replace").read()
     cut = f" (first {MAX_DIFF} of {len(diff)} characters)" if len(diff) > MAX_DIFF else ""
-    prompt = PROMPT.format(title=os.environ.get("TITLE", ""), body=os.environ.get("BODY", "") or "(none)",
-                           cut=cut, diff=diff[:MAX_DIFF])
+    prompt = (f"PR title: {os.environ.get('TITLE', '')}\nPR description:\n{os.environ.get('BODY', '') or '(none)'}\n\n"
+              f"Diff{cut}:\n{diff[:MAX_DIFF]}")
     model = os.environ.get("MODEL", "claude-haiku-5-5")
     req = urllib.request.Request(
         "https://api.anthropic.com/v1/messages",
-        data=json.dumps({"model": model, "max_tokens": 3000,
+        data=json.dumps({"model": model, "max_tokens": 3000, "system": skill_text(),
                          "messages": [{"role": "user", "content": prompt}]}).encode(),
         headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01",
                  "content-type": "application/json"})

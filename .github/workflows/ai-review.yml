@@ -21,10 +21,10 @@ jobs:
       MODEL: claude-haiku-5-5
     steps:
       - uses: actions/checkout@v4
-        with: {sparse-checkout: .github/scripts}
+        with: {sparse-checkout: ".github/scripts\n.claude/skills"}
       - name: Fetch the diff
         run: gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" > diff.patch
-      - name: Ask Claude
+      - name: Ask Claude, using the pr-review skill
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # repository SECRET, never a variable
           TITLE: ${{ github.event.pull_request.title }}
