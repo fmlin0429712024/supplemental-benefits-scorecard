@@ -1,4 +1,4 @@
-# Supplemental Benefits Scorecard — an AI-driven SDLC, end to end
+# Supplemental Benefits Scorecard — a complete, LLM-driven SDLC loop
 
 *Portfolio reference implementation. Built independently with fully synthetic data; contains no employer or client data, code or confidential information.*
 
@@ -52,41 +52,20 @@ The table reads one stage per row: what happens there, where a human decides, an
 
 | Stage | What happens | Human gate | Read |
 |---|---|---|---|
-| **Requirements** | Workshop notes → drafted issue with KPIs, data contract and done-when | Triage, add `ready` | [requirements.md](docs/requirements.md) |
-| **Build** | Issue → branch → PR; CI runs tests and the data contracts | Review, merge | [build.md](docs/build.md) · [testing.md](docs/testing.md) |
-| **QA** | Behaviour scenarios + data guardrails (below) | — (must all pass) | [qa.md](docs/qa.md) |
-| **Release** | Same image promoted dev → prod; newer runs replace older ones (small PRs, batched releases) | Prod sign-off | [ship.md](docs/ship.md) |
-| **Operate** | Simulated daily vendor delivery checked against the contracts | Feed owner fixes | [run.md](docs/run.md) |
+| **Requirements** | Workshop notes → drafted issue with KPIs, data contract and done-when. QA and Ops findings also come in here as issues. | Triage, add `ready` | [requirements.md](docs/requirements.md) |
+| **Build** | Issue → branch → PR. CI runs the tests, and proves every planted bad delivery is blocked by the data contracts, for the right reason. | Review, merge | [build.md](docs/build.md) · [testing.md](docs/testing.md) |
+| **QA · behaviour** | *Is the code right?* Business-readable Given / When / Then scenarios (Q1–Q7), run twice: shift-left on every PR with planted faults, then release QA on live dev, where all must pass. The sign-off page lists every scenario. A failure opens a `from-qa` issue → code fix. | Read the sign-off page | [qa.md](docs/qa.md) |
+| **QA · data** | *Is the data right?* Each vendor feed has a data contract: written promises (every expected state, a full week, no resent files) and a named owner. Release QA (Q7) confirms live data keeps them. A broken promise stops the run; bad numbers never reach the scorecard. | — | [data-contracts.md](docs/data-contracts.md) |
+| **Release** | The same image is promoted dev → prod. A newer run waiting for sign-off replaces an older one: small PRs, batched releases. | Prod sign-off | [ship.md](docs/ship.md) |
+| **Operate** | A simulated vendor delivery lands in prod every day and is checked against the contracts. A broken one opens a `from-data` issue for the feed owner, escalates if it repeats, and closes itself when a good delivery lands. | Feed owner fixes the feed | [run.md](docs/run.md) |
 
 Full walk-through: [pipeline.md](docs/pipeline.md). Every manual trigger and its cost: [switches.md](docs/switches.md).
 
-### Inside the loop: two kinds of quality
+### Inside the loop: LLM-driven use cases
 
-QA and Ops guard two different things, and a failure goes to a different person.
+The whole project was built with AI. Inside the running loop, four steps call a large language model (Anthropic API) as part of the process itself. Each is a layer on top of an ordinary GitHub flow: remove it and the same issues, PRs and gates still work by hand.
 
-**1 · Behaviour QA: is the code right?**
-- Business-readable **Given / When / Then** scenarios (Q1–Q7) in one file.
-- Run twice: **shift-left** on every PR (throwaway stack, planted faults), then **release QA** on live dev (clean data, all must pass).
-- The sign-off page is the CD run summary, one expandable row per scenario.
-- A failure opens a `from-qa` issue → a **code fix**.
-
-**2 · Data guardrails: is the data right?**
-- Each vendor feed carries a **data contract**: written promises (every expected state, a full week, no resent files) and a named owner.
-- Checked in three places:
-  - **CI** proves each planted bad delivery is blocked, for the right reason;
-  - **release QA** (Q7) confirms live data keeps every promise;
-  - **Ops** checks every daily delivery in prod.
-- A broken promise opens a `from-data` issue for the **feed owner**, escalates if it repeats, and closes itself when a good delivery lands. The scorecard never shows the bad numbers.
-
-Read: [qa.md](docs/qa.md) · [data-contracts.md](docs/data-contracts.md).
-
-### Inside the loop: AI-driven SDLC use cases
-
-Where AI does the work in the loop above, and the limit on each.
-
-AI is a layer on top of an ordinary GitHub flow. Remove it and the same issues, PRs and gates still work by hand.
-
-| Use case | Trigger | What AI does | Limit |
+| Use case | Trigger | What the LLM does | Limit |
 |---|---|---|---|
 | **Intake** | button | Business notes → drafted issue | Labelled `needs-triage` |
 | **Developer** | `ready` label | Issue → code → PR, CI started | Never edits workflows; human merges |
